@@ -788,6 +788,8 @@ function renderDashboard(d) {
       </div>
     </div>
 
+    ${renderDashboardHealthIndicator(d)}
+
     <!-- RECOMMENDATIONS (numbered, with details) -->
     ${(d.recommendations || []).length > 0 ? `
     <div class="bt-section">
@@ -1379,6 +1381,81 @@ function renderTechnical(d) {
         ${!d.meta.canonical ? '<div class="bt-reco high"><span class="tag">SEO</span><span class="body">Canonical manquant — ajoutez une balise canonical pour éviter le contenu dupliqué</span></div>' : ''}
       </div>
     </div>
+    <!-- INDEXATION HINTS -->
+    ${(() => {
+      const idx = d.indexationHints || {};
+      const issues = idx.issues || [];
+      if (issues.length === 0 && idx.isIndexable !== false) return '';
+      return `
+      <div class="bt-section">
+        <div class="bt-section-title"><span class="bt-flex"><span class="ico">🔍</span> Signaux d'indexation</span><span class="badge ${issues.length > 0 ? 'error' : ''}">${issues.length}</span></div>
+        <div class="bt-kpi-grid" style="margin-bottom:8px;">
+          <div class="bt-kpi ${idx.isIndexable ? 'success' : 'error'}"><div class="k-label">Indexable</div><div class="k-value">${idx.isIndexable ? '✓' : '✗'}</div></div>
+          <div class="bt-kpi ${idx.hasCanonical ? 'success' : 'warning'}"><div class="k-label">Canonical</div><div class="k-value">${idx.hasCanonical ? '✓' : '✗'}</div></div>
+        </div>
+        ${issues.map(i => `
+          <div class="bt-reco ${i.severity === 'error' ? 'high' : i.severity === 'warning' ? 'medium' : 'low'}">
+            <span class="tag">${escapeHtml(i.type || 'Index')}</span>
+            <span class="body">${escapeHtml(i.message)}${i.detail ? ' — ' + escapeHtml(i.detail) : ''}</span>
+          </div>
+        `).join('')}
+      </div>`;
+    })()}
+
+    <!-- CONTENT FRESHNESS -->
+    ${(() => {
+      const fresh = d.advancedTechnical?.contentFreshness;
+      if (!fresh) return '';
+      return `
+      <div class="bt-section">
+        <div class="bt-section-title"><span class="bt-flex"><span class="ico">📅</span> Fraîcheur du contenu</span></div>
+        <div class="bt-kpi-grid">
+          <div class="bt-kpi"><div class="k-label">Publication</div><div class="k-value" style="font-size:12px;">${fresh.publishDate ? new Date(fresh.publishDate).toLocaleDateString('fr-FR') : '—'}</div></div>
+          <div class="bt-kpi"><div class="k-label">Modification</div><div class="k-value" style="font-size:12px;">${fresh.modifiedDate ? new Date(fresh.modifiedDate).toLocaleDateString('fr-FR') : '—'}</div></div>
+          <div class="bt-kpi ${fresh.ageInDays > 365 ? 'error' : fresh.ageInDays > 180 ? 'warning' : 'success'}"><div class="k-label">Âge</div><div class="k-value">${fresh.ageInDays != null ? fresh.ageInDays + 'j' : '—'}</div></div>
+        </div>
+        ${(fresh.staleContentWarnings || []).length > 0 ? fresh.staleContentWarnings.map(w => `<div class="bt-reco medium" style="margin-top:6px;"><span class="tag">Fraîcheur</span><span class="body">${escapeHtml(w)}</span></div>`).join('') : ''}
+      </div>`;
+    })()}
+
+    <!-- RESOURCE HINTS -->
+    ${(() => {
+      const hints = d.advancedTechnical?.resourceHints;
+      if (!hints) return '';
+      const preconnect = hints.preconnect || [];
+      const preload = hints.preload || [];
+      const prefetch = hints.prefetch || [];
+      const dns = hints.dnsPrefetch || [];
+      const total = preconnect.length + preload.length + prefetch.length + dns.length;
+      if (total === 0) return '';
+      return `
+      <div class="bt-section">
+        <div class="bt-section-title"><span class="bt-flex"><span class="ico">⚡</span> Resource Hints</span><span class="badge">${total}</span></div>
+        <div class="bt-kpi-grid">
+          <div class="bt-kpi"><div class="k-label">Preconnect</div><div class="k-value">${preconnect.length}</div></div>
+          <div class="bt-kpi"><div class="k-label">Preload</div><div class="k-value">${preload.length}</div></div>
+          <div class="bt-kpi"><div class="k-label">Prefetch</div><div class="k-value">${prefetch.length}</div></div>
+          <div class="bt-kpi"><div class="k-label">DNS Prefetch</div><div class="k-value">${dns.length}</div></div>
+        </div>
+      </div>`;
+    })()}
+
+    <!-- RENDERING TYPE -->
+    ${(() => {
+      const rendering = d.advancedTechnical?.rendering;
+      if (!rendering) return '';
+      return `
+      <div class="bt-section">
+        <div class="bt-section-title"><span class="bt-flex"><span class="ico">🖥️</span> Type de rendu</span></div>
+        <div class="bt-kpi-grid">
+          <div class="bt-kpi accent"><div class="k-label">Rendu</div><div class="k-value" style="font-size:13px;">${escapeHtml(rendering.type || '?')}</div></div>
+          ${rendering.jsFramework ? `<div class="bt-kpi"><div class="k-label">Framework</div><div class="k-value" style="font-size:13px;">${escapeHtml(rendering.jsFramework)}</div></div>` : ''}
+          <div class="bt-kpi"><div class="k-label">DOM</div><div class="k-value">${d.advancedTechnical?.performance?.domElements || '?'}</div><div class="k-sub">éléments</div></div>
+          <div class="bt-kpi"><div class="k-label">Profondeur</div><div class="k-value">${d.advancedTechnical?.performance?.domDepth || '?'}</div></div>
+        </div>
+      </div>`;
+    })()}
+
     ${renderTabAdvice(d, 'technical')}
   `;
 }
@@ -1610,6 +1687,28 @@ function renderGEO(d) {
         ${!d.meta.author && !d.schemas.some(s => /Person|Author/i.test(s.type)) ? '<div class="bt-reco medium"><span class="tag">Auteur</span><span class="body">Identifiez l\'auteur via meta author ou schéma Person pour l\'E-E-A-T</span></div>' : ''}
       </div>
     </div>
+    <!-- ENTITIES -->
+    <div class="bt-section">
+      <div class="bt-section-title"><span class="bt-flex"><span class="ico">🏷️</span> Entités sémantiques détectées</span><span class="badge">${(d.entitiesDetailed?.entities || d.keywords?.entities || []).length}</span></div>
+      ${(() => {
+        const ents = d.entitiesDetailed?.entities || d.keywords?.entities || [];
+        if (ents.length === 0) return '<div class="bt-text-muted">Aucune entité détectée</div>';
+        const linked = ents.filter(e => e.linked);
+        const unlinked = ents.filter(e => !e.linked);
+        return `
+          <div class="bt-kpi-grid" style="margin-bottom:10px;">
+            <div class="bt-kpi"><div class="k-label">Total</div><div class="k-value">${ents.length}</div></div>
+            <div class="bt-kpi success"><div class="k-label">Liées (schema)</div><div class="k-value">${linked.length}</div></div>
+            <div class="bt-kpi"><div class="k-label">Non liées</div><div class="k-value">${unlinked.length}</div></div>
+            <div class="bt-kpi accent"><div class="k-label">Couverture</div><div class="k-value">${d.entitiesDetailed?.coverageScore || 0}%</div></div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${ents.slice(0, 25).map(e => `<span class="bt-pill ${e.linked ? 'success' : ''}" title="${escapeHtml(e.type || 'Entity')} — ${e.source || 'content'}${e.mentions ? ' (×' + e.mentions + ')' : ''}">${escapeHtml(e.name)}</span>`).join('')}
+          </div>
+        `;
+      })()}
+    </div>
+
     ${renderTabAdvice(d, 'geo')}
   `;
 }
@@ -3766,6 +3865,7 @@ function miniBarChart(values, maxVal, options = {}) {
 
 // ---------- RENDER CRO DETAILS (sub-sections) ----------
 function renderCROPricing(cro) {
+  if (!cro || !cro.pricing) return '';
   const pricing = cro.pricing || {};
   if (!pricing.found) return '';
   return `
@@ -3783,6 +3883,7 @@ function renderCROPricing(cro) {
 }
 
 function renderCROUrgency(cro) {
+  if (!cro || !cro.urgency) return '';
   const urgency = cro.urgency || {};
   if (!urgency.found && !urgency.countdown && !urgency.limitedStock && !urgency.deadline) return '';
   return `
@@ -3799,6 +3900,7 @@ function renderCROUrgency(cro) {
 }
 
 function renderCROAccessibility(cro) {
+  if (!cro || !cro.accessibility) return '';
   const a11y = cro.accessibility || {};
   if (!Object.keys(a11y).length) return '';
   return `
