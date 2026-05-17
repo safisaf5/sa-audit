@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Busytello SEO & GEO</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="bt-header">
+    <div class="bt-brand">
+      <div class="bt-logo">
+        <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <polygon points="30,5 52,17 52,43 30,55 8,43 8,17" fill="#FFB830"/>
+          <polygon points="30,15 44,22 44,38 30,45 16,38 16,22" fill="#13100A"/>
+          <text x="30" y="36" text-anchor="middle" fill="#FFB830" font-family="Poppins, sans-serif" font-weight="800" font-size="18">B</text>
+        </svg>
+      </div>
+      <div class="bt-brand-text">
+        <div class="bt-brand-name">Busytello</div>
+        <div class="bt-brand-sub">SEO &amp; GEO Audit</div>
+      </div>
+    </div>
+    <div class="bt-actions">
+      <button class="bt-icon-btn" id="btn-refresh" title="Actualiser l'analyse">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+      <button class="bt-icon-btn" id="btn-theme" title="Changer de thème">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="bt-tabs" id="bt-tabs">
+    <button class="bt-tab active" data-tab="dashboard">Dashboard</button>
+    <button class="bt-tab" data-tab="headings">Titres</button>
+    <button class="bt-tab" data-tab="images">Images</button>
+    <button class="bt-tab" data-tab="links">Liens</button>
+    <button class="bt-tab" data-tab="technical">Technique</button>
+    <button class="bt-tab" data-tab="geo">GEO</button>
+    <button class="bt-tab" data-tab="metadata">Metadata</button>
+    <button class="bt-tab" data-tab="readability">Lisibilité</button>
+    <button class="bt-tab" data-tab="keywords">Mots-clés</button>
+    <button class="bt-tab" data-tab="ai-view">AI View</button>
+    <button class="bt-tab" data-tab="accessibility">Accessibilité</button>
+    <button class="bt-tab" data-tab="rich-results">Rich Results</button>
+    <button class="bt-tab" data-tab="faq">FAQ</button>
+    <button class="bt-tab" data-tab="ux">UX</button>
+    <button class="bt-tab" data-tab="design">Design</button>
+    <button class="bt-tab" data-tab="security">Sécurité</button>
+    <button class="bt-tab" data-tab="third-party">3rd-Party</button>
+    <button class="bt-tab" data-tab="schema-val">Schéma</button>
+    <button class="bt-tab" data-tab="duplicates">Doublons</button>
+    <button class="bt-tab" data-tab="tools">Outils</button>
+    <button class="bt-tab" data-tab="compare">Comparer</button>
+    <button class="bt-tab" data-tab="tracker">Suivi</button>
+    <button class="bt-tab" data-tab="cro">CRO</button>
+    <button class="bt-tab" data-tab="social">Social</button>
+    <button class="bt-tab" data-tab="pagespeed">PageSpeed</button>
+  </nav>
+
+  <main id="bt-main">
+    <div id="bt-loader" class="bt-loader">
+      <div class="bt-hex-loader">
+        <div class="hex"></div><div class="hex"></div><div class="hex"></div>
+      </div>
+      <p>Analyse de la page en cours…</p>
+      <p class="bt-loader-phase" style="font-size:10px; color:var(--bt-text-3); margin-top:4px;"></p>
+    </div>
+
+    <section class="bt-panel" id="panel-dashboard"></section>
+    <section class="bt-panel hidden" id="panel-headings"></section>
+    <section class="bt-panel hidden" id="panel-images"></section>
+    <section class="bt-panel hidden" id="panel-links"></section>
+    <section class="bt-panel hidden" id="panel-technical"></section>
+    <section class="bt-panel hidden" id="panel-geo"></section>
+    <section class="bt-panel hidden" id="panel-metadata"></section>
+    <section class="bt-panel hidden" id="panel-readability"></section>
+    <section class="bt-panel hidden" id="panel-keywords"></section>
+    <section class="bt-panel hidden" id="panel-ai-view"></section>
+    <section class="bt-panel hidden" id="panel-accessibility"></section>
+    <section class="bt-panel hidden" id="panel-rich-results"></section>
+    <section class="bt-panel hidden" id="panel-faq"></section>
+    <section class="bt-panel hidden" id="panel-ux"></section>
+    <section class="bt-panel hidden" id="panel-design"></section>
+    <section class="bt-panel hidden" id="panel-security"></section>
+    <section class="bt-panel hidden" id="panel-third-party"></section>
+    <section class="bt-panel hidden" id="panel-schema-val"></section>
+    <section class="bt-panel hidden" id="panel-duplicates"></section>
+    <section class="bt-panel hidden" id="panel-tools"></section>
+    <section class="bt-panel hidden" id="panel-compare"></section>
+    <section class="bt-panel hidden" id="panel-tracker"></section>
+    <section class="bt-panel hidden" id="panel-cro"></section>
+    <section class="bt-panel hidden" id="panel-social"></section>
+    <section class="bt-panel hidden" id="panel-pagespeed"></section>
+  </main>
+
+  <footer class="bt-footer">
+    <button class="bt-btn-primary" id="btn-export-pdf">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Exporter PDF
+    </button>
+    <button class="bt-btn-ghost" id="btn-export-csv">CSV</button>
+    <button class="bt-btn-ghost" id="btn-export-json">JSON</button>
+    <button class="bt-btn-ghost" id="btn-export-ai" title="Copier un prompt AI avec tous les problèmes">AI Prompt</button>
+    <a class="bt-brand-link" href="https://www.busytello.com" target="_blank" rel="noopener">busytello.com</a>
+  </footer>
+
+  <script src="../lib/jspdf.umd.min.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
