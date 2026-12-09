@@ -1,4 +1,4 @@
-// Busytello SEO & GEO - Service Worker (Background)
+// SA Audit, service worker
 // Handles sidePanel behavior, PageSpeed API integration, RDAP lookups,
 // and message relaying between the sidepanel and content scripts.
 
@@ -231,7 +231,7 @@ async function backgroundFetchPageSpeed(targetUrl, tabId) {
     notifyPanel(targetUrl, 'complete', vitals);
 
   } catch (e) {
-    console.error('Busytello: Background PageSpeed fetch error:', e);
+    console.error('SA Audit, erreur PageSpeed :', e);
     await setCachedPageSpeed(targetUrl, {
       status: 'error',
       tabId: tabId,
@@ -334,7 +334,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'UPDATE_BADGE') {
     const score = msg.score;
     const tabId = msg.tabId;
-    const color = score >= 80 ? '#4ADE80' : score >= 50 ? '#FFB830' : '#F87171';
+    const color = score >= 80 ? '#4ADE80' : score >= 50 ? '#6b9bff' : '#F87171';
     try {
       chrome.action.setBadgeText({ tabId, text: String(score) });
       chrome.action.setBadgeBackgroundColor({ tabId, color });

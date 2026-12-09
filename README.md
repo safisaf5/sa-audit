@@ -1,6 +1,6 @@
-# Busytello SEO & GEO Audit
+# SA Audit, audit SEO & GEO
 
-> Extension Chrome d'audit SEO, GEO et CRO complète — Analyse on-page, optimisation pour les moteurs IA, Core Web Vitals, export PDF detaille et prompts IA.
+> Extension Chrome d'audit SEO, GEO et CRO complète : Analyse on-page, optimisation pour les moteurs IA, Core Web Vitals, export PDF detaille et prompts IA.
 
 ## Fonctionnalites
 
@@ -25,7 +25,7 @@
 | 7 | **Metadata** | Apercu Google SERP, apercu Open Graph / reseaux sociaux, Twitter Cards, hreflangs, meta tags complets |
 | 8 | **Lisibilite** | Flesch Reading Ease, Gunning Fog, nombre de mots/phrases, syllabes par mot, mots complexes, conseils d'amelioration |
 | 9 | **Mots-cles** | Top 20 mots-cles avec densite, bigrammes recurrents, entites nommees, analyse LSI, TF-IDF, n-grams |
-| 10 | **AI View** | Vue des crawlers IA — contenu extrait apres suppression du chrome (navigation, footer, scripts, pubs), ratio contenu utile, densite, entites semantiques |
+| 10 | **AI View** | Vue des crawlers IA : contenu extrait apres suppression du chrome (navigation, footer, scripts, pubs), ratio contenu utile, densite, entites semantiques |
 | 11 | **Accessibilite** | Test de contraste WCAG AA/AAA, taux de conformite, echantillons detailles avec couleurs, tailles et ratios |
 | 12 | **Rich Results** | Eligibilite aux 18 types de Rich Results Google (Article, FAQ, Product, Video, Event, etc.), checklist schema.org, eligibilite SERP detaillee avec exigences |
 | 13 | **FAQ** | Score FAQ/Q&A sur 100, detection des questions et accordeons, check-list FAQ SEO avec ponderation |
@@ -50,9 +50,9 @@
 - Detection automatique de navigation SPA (re-analyse lors des changements de page)
 
 ### 3 prompts IA specialises
-- **Audit complet** — Plan d'action SEO/GEO/CRO detaille avec calendrier et impact business
-- **Redaction optimisee** — Reecriture title, meta, contenu, FAQ, paragraphes snippables pour les IA
-- **Code technique** — JSON-LD, meta tags, headers, corrections prets a implementer
+- **Audit complet** : Plan d'action SEO/GEO/CRO detaille avec calendrier et impact business
+- **Redaction optimisee** : Reecriture title, meta, contenu, FAQ, paragraphes snippables pour les IA
+- **Code technique** : JSON-LD, meta tags, headers, corrections prets a implementer
 
 ### Bouton "Analyser avec l'IA"
 - Genere un prompt expert avec toutes les donnees d'audit
@@ -84,14 +84,14 @@
 2. Ouvrez `chrome://extensions` dans Chrome
 3. Activez le **Mode developpeur** (en haut a droite)
 4. Cliquez **Charger l'extension non empaquetee**
-5. Selectionnez le dossier `busytello-seo-extension`
-6. Naviguez sur un site et cliquez l'icone Busytello dans la barre d'outils
+5. Selectionnez le dossier de l'extension (celui qui contient `manifest.json`)
+6. Naviguez sur un site et cliquez l'icone SA Audit dans la barre d'outils
 
 ## Structure du projet
 
 ```
-busytello-seo-extension/
-├── manifest.json                        # Manifest V3 — permissions, side panel, service worker
+sa-audit/
+├── manifest.json                        # Manifest V3 : permissions, side panel, service worker
 ├── README.md                            # Documentation du projet
 ├── icons/
 │   ├── icon16.png                       # Icone 16x16 (barre d'outils)
@@ -99,14 +99,14 @@ busytello-seo-extension/
 │   ├── icon48.png                       # Icone 48x48 (page extensions)
 │   └── icon128.png                      # Icone 128x128 (Chrome Web Store)
 ├── lib/
-│   ├── jspdf.umd.min.js                 # jsPDF — generation d'exports PDF (MIT)
-│   └── wappalyzer-fingerprints.js       # Empreintes Wappalyzer — detection des technologies
+│   ├── jspdf.umd.min.js                 # jsPDF : generation d'exports PDF (MIT)
+│   └── wappalyzer-fingerprints.js       # Empreintes Wappalyzer : detection des technologies
 └── src/
-    ├── background.js                    # Service worker — sidePanel, PageSpeed API, RDAP, relay messages
-    ├── analyzer.js                      # Script injecte dans la page — analyse DOM complete (2900+ lignes)
-    ├── sidepanel.html                   # Interface utilisateur — 25 onglets, structure HTML
-    ├── sidepanel.css                    # Styles Busytello — palette noir/ambre, Poppins, dark/light mode
-    └── sidepanel.js                     # Controleur principal — rendu des 25 onglets, exports, prompts IA
+    ├── background.js                    # Service worker : sidePanel, PageSpeed API, RDAP, relay messages
+    ├── analyzer.js                      # Script injecte dans la page : analyse DOM complete (2900+ lignes)
+    ├── sidepanel.html                   # Interface utilisateur : 25 onglets, structure HTML
+    ├── sidepanel.css                    # Styles SA Audit : couleurs de safwan.ch (bleu nuit, bleu), Archivo, mode clair et sombre
+    └── sidepanel.js                     # Controleur principal : rendu des 25 onglets, exports, prompts IA
 ```
 
 ## Technologies
@@ -131,8 +131,10 @@ busytello-seo-extension/
 
 ## Version
 
-**v2.1.0** — 25 onglets d'analyse, 3 prompts IA, export PDF/CSV/JSON, PageSpeed Insights, CRO, Social, Schema Validator, Rich Results, accessibilite WCAG, detection Wappalyzer, RDAP lookup.
+**v2.2.0** : nouveau nom (SA Audit), monogramme SA, couleurs de safwan.ch.
+
+**v2.1.0** : 25 onglets d'analyse, 3 prompts IA, export PDF/CSV/JSON, PageSpeed Insights, CRO, Social, Schema Validator, Rich Results, accessibilite WCAG, detection Wappalyzer, RDAP lookup.
 
 ## Licence
 
-Proprietaire — (c) Busytello
+Proprietaire : (c) Safwan Abdirahman, [safwan.ch](https://safwan.ch)

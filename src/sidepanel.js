@@ -1,4 +1,4 @@
-// Busytello SEO & GEO - Side Panel Controller
+// SA Audit (SEO & GEO), panneau latéral
 'use strict';
 
 const state = {
@@ -120,7 +120,7 @@ function launchAIAnalysis() {
   let prompt = `Tu es un consultant SEO senior spécialisé en SEO, GEO (Generative Engine Optimization) et CRO. Un client te demande d'analyser son site et de fournir un plan d'action détaillé avec l'impact business de chaque amélioration.
 
 ================================================================
-RAPPORT D'AUDIT BUSYTELLO — ${m.url}
+RAPPORT SA AUDIT : ${m.url}
 ================================================================
 Date: ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
 Page: ${m.title || '(sans titre)'}
@@ -300,7 +300,7 @@ async function runAnalysis() {
         files: ['lib/wappalyzer-fingerprints.js']
       });
     } catch (e) {
-      console.warn('Busytello: wappalyzer injection skipped:', e.message);
+      console.warn('SA Audit: wappalyzer injection skipped:', e.message);
     }
 
     setLoading(true, 'Analyse du DOM…');
@@ -349,7 +349,7 @@ async function runAnalysis() {
       }
     });
   } catch (err) {
-    console.error('Busytello error:', err);
+    console.error('SA Audit error:', err);
     $('#bt-loader').innerHTML = `<div class="bt-empty"><div class="ico">⚠️</div><p>Erreur : ${escapeHtml(err.message)}</p></div>`;
   } finally {
     setLoading(false);
@@ -403,7 +403,7 @@ function renderAll(d) {
   ];
   renders.forEach(([name, fn]) => {
     try { fn(); } catch (e) {
-      console.error(`Busytello render error [${name}]:`, e);
+      console.error(`SA Audit render error [${name}]:`, e);
       const panel = $(`#panel-${name}`);
       if (panel) panel.innerHTML = `<div class="bt-empty"><div class="ico">⚠️</div><p>Erreur de rendu pour "${name}"</p><p class="bt-text-muted" style="font-size:10px;">${escapeHtml(e.message)}</p></div>`;
     }
@@ -420,7 +420,7 @@ function renderDesign(d) {
         ${des.palette.map(c => `
           <div style="background: var(--bt-bg-2); padding: 8px; border-radius: 8px; border: 1px solid var(--bt-border);">
             <div style="height: 36px; border-radius: 6px; background: ${escapeHtml(c.color)}; border: 1px solid rgba(255,255,255,0.08);"></div>
-            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--bt-text); margin-top: 6px; text-align: center;">${escapeHtml(c.hex)}</div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--bt-text); margin-top: 6px; text-align: center;">${escapeHtml(c.hex)}</div>
             <div style="font-size: 9px; color: var(--bt-text-3); text-align: center;">×${c.count}</div>
           </div>
         `).join('') || '<div class="bt-text-muted">Aucune couleur extraite</div>'}
@@ -960,7 +960,7 @@ function renderHeadings(d) {
               const el = headings[domIndex];
               if (el) {
                 el.setAttribute('data-bt-highlight', 'true');
-                el.style.outline = '3px solid #FFB830';
+                el.style.outline = '3px solid #6b9bff';
                 el.style.outlineOffset = '4px';
                 el.style.scrollMarginTop = '80px';
                 el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1121,9 +1121,9 @@ function renderImages(d) {
               const el = imgs[domIndex];
               if (el) {
                 el.setAttribute('data-bt-highlight', 'true');
-                el.style.outline = '3px solid #FFB830';
+                el.style.outline = '3px solid #6b9bff';
                 el.style.outlineOffset = '4px';
-                el.style.boxShadow = '0 0 0 8px rgba(255, 184, 48, 0.25)';
+                el.style.boxShadow = '0 0 0 8px rgba(107, 155, 255, 0.25)';
                 el.style.scrollMarginTop = '80px';
                 el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 setTimeout(() => {
@@ -1846,7 +1846,7 @@ function renderAIView(d) {
     </div>
     <div class="bt-section">
       <div class="bt-section-title"><span class="bt-flex"><span class="ico">📄</span> Contenu extrait</span><span class="bt-pill accent">Aperçu IA</span></div>
-      <div style="max-height: 400px; overflow-y: auto; padding: 12px; background: var(--bt-bg-2); border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; color: var(--bt-text-2); white-space: pre-wrap; word-break: break-word;">${escapeHtml(a.text) || '(Aucun contenu extrait)'}</div>
+      <div style="max-height: 400px; overflow-y: auto; padding: 12px; background: var(--bt-bg-2); border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 1.6; color: var(--bt-text-2); white-space: pre-wrap; word-break: break-word;">${escapeHtml(a.text) || '(Aucun contenu extrait)'}</div>
     </div>
     <div class="bt-section">
       <div class="bt-section-title"><span class="bt-flex"><span class="ico">🏷️</span> Entités sémantiques</span></div>
@@ -2864,7 +2864,7 @@ function downloadBlob(blob, filename) {
 function exportJSON() {
   if (!state.currentAnalysis) return;
   const blob = new Blob([JSON.stringify(state.currentAnalysis, null, 2)], { type: 'application/json' });
-  downloadBlob(blob, `busytello-audit-${state.currentAnalysis.meta.host}-${Date.now()}.json`);
+  downloadBlob(blob, `sa-audit-${state.currentAnalysis.meta.host}-${Date.now()}.json`);
 }
 
 // ---------- EXPORT AI PROMPT ----------
@@ -3134,7 +3134,7 @@ function exportCSV() {
   }
 
   const csv = lines.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-  downloadBlob(new Blob([csv], { type: 'text/csv' }), `busytello-audit-${d.meta.host}-${Date.now()}.csv`);
+  downloadBlob(new Blob([csv], { type: 'text/csv' }), `sa-audit-${d.meta.host}-${Date.now()}.csv`);
 }
 
 // ---------- EXPORT PDF (ENHANCED 8-12 pages) ----------
@@ -3156,25 +3156,25 @@ function exportPDF() {
   // ---- Helper functions ----
   function pdfNewPage() {
     doc.addPage();
-    doc.setFillColor(19, 16, 10);
+    doc.setFillColor(10, 17, 29);
     doc.rect(0, 0, W, H, 'F');
-    doc.setFillColor(255, 184, 48);
+    doc.setFillColor(107, 155, 255);
     doc.rect(0, 0, W, 4, 'F');
     // Footer
     doc.setFontSize(7);
-    doc.setTextColor(107, 100, 87);
-    doc.text('Busytello SEO & GEO Audit', 40, H - 15);
+    doc.setTextColor(116, 132, 154);
+    doc.text('SA Audit · safwan.ch', 40, H - 15);
     doc.text(`Page ${doc.internal.getNumberOfPages()}`, W - 40, H - 15, { align: 'right' });
     return 40;
   }
 
   function pdfSection(title, y) {
     if (y > H - 100) { y = pdfNewPage(); }
-    doc.setTextColor(255, 184, 48);
+    doc.setTextColor(107, 155, 255);
     doc.setFontSize(13);
     doc.setFont('helvetica', 'bold');
     doc.text(title, 40, y);
-    doc.setDrawColor(255, 184, 48);
+    doc.setDrawColor(107, 155, 255);
     doc.setLineWidth(0.5);
     doc.line(40, y + 4, W - 40, y + 4);
     return y + 22;
@@ -3182,20 +3182,20 @@ function exportPDF() {
 
   function pdfProgressBar(label, value, max, x, y, width) {
     if (y > H - 40) return pdfNewPage();
-    doc.setTextColor(184, 176, 160);
+    doc.setTextColor(168, 181, 198);
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.text(label, x, y);
     const barX = x + 140;
     const barW = width || 200;
     const pctVal = max > 0 ? value / max : 0;
-    doc.setFillColor(37, 32, 26);
+    doc.setFillColor(26, 37, 56);
     doc.roundedRect(barX, y - 7, barW, 8, 4, 4, 'F');
     if (pctVal > 0) {
-      doc.setFillColor(255, 184, 48);
+      doc.setFillColor(107, 155, 255);
       doc.roundedRect(barX, y - 7, barW * Math.min(pctVal, 1), 8, 4, 4, 'F');
     }
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.text(`${value}/${max}`, barX + barW + 8, y);
     return y + 16;
   }
@@ -3211,40 +3211,40 @@ function exportPDF() {
       doc.setTextColor(248, 113, 113);
       doc.text('✗', x, y);
     }
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.text(label, x + 14, y);
     return y + 14;
   }
 
   // ========== PAGE 1: COVER ==========
-  doc.setFillColor(19, 16, 10);
+  doc.setFillColor(10, 17, 29);
   doc.rect(0, 0, W, H, 'F');
 
   // Header band
-  doc.setFillColor(255, 184, 48);
+  doc.setFillColor(107, 155, 255);
   doc.rect(0, 0, W, 90, 'F');
 
-  doc.setTextColor(19, 16, 10);
+  doc.setTextColor(10, 17, 29);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(28);
-  doc.text('Busytello', 40, 50);
+  doc.text('SA Audit', 40, 50);
   doc.setFontSize(11);
   doc.setFont('helvetica', 'normal');
   doc.text('SEO & GEO Audit Report', 40, 70);
 
   // Date
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(9);
   doc.text(new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }), W - 40, 70, { align: 'right' });
 
   // Body title
-  doc.setTextColor(255, 184, 48);
+  doc.setTextColor(107, 155, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
   const titleLines = doc.splitTextToSize(d.meta.title || d.meta.host, W - 80);
   doc.text(titleLines, 40, 140);
 
-  doc.setTextColor(184, 176, 160);
+  doc.setTextColor(168, 181, 198);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text(d.meta.url, 40, 140 + titleLines.length * 22, { maxWidth: W - 80 });
@@ -3265,23 +3265,23 @@ function exportPDF() {
     const row = Math.floor(i / 3);
     const x = 40 + col * 170;
     const sy = y + row * 100;
-    doc.setFillColor(28, 24, 16);
+    doc.setFillColor(17, 27, 43);
     doc.roundedRect(x, sy, 150, 85, 8, 8, 'F');
-    doc.setTextColor(184, 176, 160);
+    doc.setTextColor(168, 181, 198);
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.text(s.label, x + 14, sy + 20);
-    doc.setTextColor(255, 184, 48);
+    doc.setTextColor(107, 155, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(32);
     doc.text(String(s.value), x + 14, sy + 56);
     doc.setFontSize(11);
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.text('/100', x + 75, sy + 56);
     if (s.grade) {
-      doc.setFillColor(255, 184, 48);
+      doc.setFillColor(107, 155, 255);
       doc.roundedRect(x + 14, sy + 64, 32, 12, 6, 6, 'F');
-      doc.setTextColor(19, 16, 10);
+      doc.setTextColor(10, 17, 29);
       doc.setFontSize(8);
       doc.text(s.grade, x + 24, sy + 72);
     }
@@ -3305,7 +3305,7 @@ function exportPDF() {
   y = pdfNewPage();
   y = pdfSection('TITLE & META DESCRIPTION', y);
 
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text('Title:', 40, y);
@@ -3329,7 +3329,7 @@ function exportPDF() {
 
   // SERP Preview
   y = pdfSection('APERÇU SERP', y);
-  doc.setFillColor(28, 24, 16);
+  doc.setFillColor(17, 27, 43);
   doc.roundedRect(40, y, W - 80, 70, 8, 8, 'F');
   doc.setTextColor(130, 130, 220);
   doc.setFontSize(8);
@@ -3339,7 +3339,7 @@ function exportPDF() {
   doc.setFont('helvetica', 'bold');
   const serpTitle = doc.splitTextToSize(d.meta.title || '', W - 110);
   doc.text(serpTitle, 54, y + 32);
-  doc.setTextColor(184, 176, 160);
+  doc.setTextColor(168, 181, 198);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   const serpDesc = doc.splitTextToSize(d.meta.description || '', W - 110);
@@ -3355,15 +3355,15 @@ function exportPDF() {
   });
   y += 10;
 
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(9);
   d.headings.order.slice(0, 30).forEach(h => {
     if (y > H - 30) { y = pdfNewPage(); }
     const indent = (h.level - 1) * 16;
-    doc.setTextColor(255, 184, 48);
+    doc.setTextColor(107, 155, 255);
     doc.setFont('helvetica', 'bold');
     doc.text(`H${h.level}`, 40 + indent, y);
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.setFont('helvetica', 'normal');
     const hText = doc.splitTextToSize(h.text || '(vide)', W - 100 - indent);
     doc.text(hText[0], 70 + indent, y);
@@ -3381,7 +3381,7 @@ function exportPDF() {
     `WebP/AVIF: ${d.images.stats.modernFormats}`,
     `Poids images: ${formatBytes(d.performance.imageBytes)}`
   ];
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(10);
   imgStats.forEach(line => { doc.text('• ' + line, 40, y); y += 16; });
   y += 6;
@@ -3405,7 +3405,7 @@ function exportPDF() {
     `Ancres vides: ${d.links.stats.emptyAnchors}`,
     `Densité liens: ${d.links.stats.linkDensity}%`
   ];
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(10);
   linkStats.forEach(line => { doc.text('• ' + line, 40, y); y += 16; });
 
@@ -3413,7 +3413,7 @@ function exportPDF() {
   y = pdfNewPage();
   y = pdfSection('TECHNIQUE & STACK', y);
 
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(10);
   const techItems = [
     `CMS: ${d.technical.cms}`,
@@ -3437,7 +3437,7 @@ function exportPDF() {
     ['DOM Ready', cwv.domContentLoaded, 'ms']
   ];
   cwvItems.forEach(([label, val, unit]) => {
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.text(`${label}: ${val || '—'} ${val ? unit : ''}`, 40, y);
     y += 14;
   });
@@ -3447,19 +3447,19 @@ function exportPDF() {
   y = pdfSection('TOP 10 MOTS-CLÉS', y);
 
   // Table header
-  doc.setTextColor(255, 184, 48);
+  doc.setTextColor(107, 155, 255);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.text('Mot-clé', 40, y);
   doc.text('Occurrences', 250, y);
   doc.text('Densité', 350, y);
   y += 4;
-  doc.setDrawColor(255, 184, 48);
+  doc.setDrawColor(107, 155, 255);
   doc.line(40, y, W - 40, y);
   y += 12;
 
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   d.keywords.top.slice(0, 10).forEach(k => {
     doc.text(k.word, 40, y);
     doc.text(String(k.count), 260, y);
@@ -3474,7 +3474,7 @@ function exportPDF() {
     y = pdfSection('MATRICE DE PLACEMENT', y);
     doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(255, 184, 48);
+    doc.setTextColor(107, 155, 255);
     const matrixCols = ['title', 'h1', 'h2', 'meta', 'alt', 'body'];
     doc.text('Mot-clé', 40, y);
     matrixCols.forEach((col, i) => {
@@ -3484,7 +3484,7 @@ function exportPDF() {
     doc.setFont('helvetica', 'normal');
     placements.slice(0, 10).forEach(p => {
       if (y > H - 30) { y = pdfNewPage(); }
-      doc.setTextColor(245, 241, 232);
+      doc.setTextColor(238, 243, 250);
       doc.text((p.word || p.keyword || '').substring(0, 18), 40, y);
       const locs = p.locations || p.placements || {};
       matrixCols.forEach((col, i) => {
@@ -3493,7 +3493,7 @@ function exportPDF() {
           doc.setTextColor(74, 222, 128);
           doc.text('✓', 168 + i * 55, y);
         } else {
-          doc.setTextColor(107, 100, 87);
+          doc.setTextColor(116, 132, 154);
           doc.text('—', 168 + i * 55, y);
         }
       });
@@ -3510,7 +3510,7 @@ function exportPDF() {
     ['mobile', 'desktop'].forEach(device => {
       const devData = ps[device] || {};
       const score = devData.score ?? '—';
-      doc.setTextColor(245, 241, 232);
+      doc.setTextColor(238, 243, 250);
       doc.setFontSize(11);
       doc.setFont('helvetica', 'bold');
       doc.text(`${device.charAt(0).toUpperCase() + device.slice(1)}: ${score}/100`, 40, y);
@@ -3521,9 +3521,9 @@ function exportPDF() {
       doc.setFont('helvetica', 'normal');
       Object.entries(metrics).forEach(([k, v]) => {
         if (y > H - 30) { y = pdfNewPage(); }
-        doc.setTextColor(184, 176, 160);
+        doc.setTextColor(168, 181, 198);
         doc.text(k, 60, y);
-        doc.setTextColor(245, 241, 232);
+        doc.setTextColor(238, 243, 250);
         doc.text(String(v ?? '—'), 200, y);
         y += 13;
       });
@@ -3544,7 +3544,7 @@ function exportPDF() {
     `Voix passive: ${d.text.passiveCount} (${d.text.passiveRate}%)`,
     `Diversité lexicale: ${d.text.lexicalDiversity}%`
   ];
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(10);
   readItems.forEach(line => { doc.text('• ' + line, 40, y); y += 16; });
 
@@ -3553,7 +3553,7 @@ function exportPDF() {
   y = pdfSection('DONNÉES STRUCTURÉES (SCHEMA.ORG)', y);
 
   if (d.schemas.length > 0) {
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.setFontSize(10);
     d.schemas.forEach(s => {
       if (y > H - 30) { y = pdfNewPage(); }
@@ -3561,7 +3561,7 @@ function exportPDF() {
       y += 14;
     });
   } else {
-    doc.setTextColor(184, 176, 160);
+    doc.setTextColor(168, 181, 198);
     doc.text('Aucun schema.org détecté', 40, y);
     y += 14;
   }
@@ -3575,14 +3575,14 @@ function exportPDF() {
   d.recommendations.slice(0, 30).forEach((r, idx) => {
     if (y > H - 60) { y = pdfNewPage(); }
     const colorMap = { high: [248, 113, 113], medium: [251, 191, 36], low: [96, 165, 250] };
-    const c = colorMap[r.priority] || [255, 184, 48];
+    const c = colorMap[r.priority] || [107, 155, 255];
     doc.setFillColor(...c);
     doc.rect(40, y - 10, 4, 30, 'F');
     doc.setTextColor(...c);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.text(r.category.toUpperCase(), 52, y);
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     const txt = doc.splitTextToSize(r.text, W - 100);
@@ -3617,7 +3617,7 @@ function exportPDF() {
     (pillar.signals || []).forEach(sig => {
       if (y > H - 30) y = pdfNewPage();
       doc.setFontSize(9);
-      doc.setTextColor(184, 176, 160);
+      doc.setTextColor(168, 181, 198);
       doc.text('  • ' + String(sig).substring(0, 80), 60, y);
       y += 14;
     });
@@ -3635,7 +3635,7 @@ function exportPDF() {
     if (y > H - 30) y = pdfNewPage();
     y = pdfProgressBar(sig.label || '?', sig.points || 0, 15, 40, y, 200);
     doc.setFontSize(8);
-    doc.setTextColor(184, 176, 160);
+    doc.setTextColor(168, 181, 198);
     doc.text(`${sig.count || 0} détecté(s)`, W - 60, y - 10, { align: 'right' });
   });
 
@@ -3646,16 +3646,16 @@ function exportPDF() {
     y = pdfSection('CONTENT GAPS — SECTIONS MANQUANTES', y);
     (gaps.gaps || []).forEach(g => {
       if (y > H - 40) y = pdfNewPage();
-      doc.setFillColor(255, 184, 48);
+      doc.setFillColor(107, 155, 255);
       doc.rect(40, y - 4, 3, 14, 'F');
       doc.setFontSize(10);
-      doc.setTextColor(245, 241, 232);
+      doc.setTextColor(238, 243, 250);
       doc.setFont('helvetica', 'bold');
       doc.text(g.section || '', 50, y + 6);
       doc.setFont('helvetica', 'normal');
       if (g.detail) {
         doc.setFontSize(8);
-        doc.setTextColor(184, 176, 160);
+        doc.setTextColor(168, 181, 198);
         doc.text(g.detail.substring(0, 90), 50, y + 18);
         y += 30;
       } else {
@@ -3670,7 +3670,7 @@ function exportPDF() {
     y = pdfNewPage();
     y = pdfSection('SERP FEATURES — ÉLIGIBILITÉ RICH RESULTS', y);
     doc.setFontSize(10);
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.text(`Éligible: ${serp.eligibleCount || 0}  |  Partiel: ${serp.partialCount || 0}  |  Total: ${(serp.features || []).length}`, 40, y);
     y += 20;
     (serp.features || []).forEach(f => {
@@ -3680,16 +3680,16 @@ function exportPDF() {
       doc.setFillColor(...color);
       doc.roundedRect(40, y - 4, 60, 14, 3, 3, 'F');
       doc.setFontSize(8);
-      doc.setTextColor(19, 16, 10);
+      doc.setTextColor(10, 17, 29);
       doc.setFont('helvetica', 'bold');
       doc.text(status, 44, y + 6);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
-      doc.setTextColor(245, 241, 232);
+      doc.setTextColor(238, 243, 250);
       doc.text(f.feature || '', 108, y + 6);
       if (f.fix) {
         doc.setFontSize(8);
-        doc.setTextColor(184, 176, 160);
+        doc.setTextColor(168, 181, 198);
         doc.text('→ ' + f.fix.substring(0, 70), 108, y + 18);
         y += 28;
       } else {
@@ -3716,9 +3716,9 @@ function exportPDF() {
 
   // ---- DERNIÈRE PAGE: SYNTHÈSE EXÉCUTIVE ----
   y = pdfNewPage();
-  doc.setFillColor(255, 184, 48);
+  doc.setFillColor(107, 155, 255);
   doc.rect(0, 0, W, 60, 'F');
-  doc.setTextColor(19, 16, 10);
+  doc.setTextColor(10, 17, 29);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
   doc.text('SYNTHÈSE EXÉCUTIVE', 40, 40);
@@ -3728,7 +3728,7 @@ function exportPDF() {
   const avgScore = Math.round(((d.scores.seo || 0) + (d.scores.geo || 0) + ((d.cro || {}).score || 0)) / 3);
   const verdict = avgScore >= 80 ? 'Excellent' : avgScore >= 60 ? 'Bon' : avgScore >= 40 ? 'Moyen' : 'Critique';
   doc.setFontSize(14);
-  doc.setTextColor(255, 184, 48);
+  doc.setTextColor(107, 155, 255);
   doc.setFont('helvetica', 'bold');
   doc.text(`Verdict global : ${verdict} (${avgScore}/100)`, 40, y);
   y += 30;
@@ -3736,7 +3736,7 @@ function exportPDF() {
   // Scores résumés
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   const summaryScores = [
     `SEO: ${d.scores.seo}/100`, `GEO: ${d.scores.geo}/100`,
     `CRO: ${(d.cro || {}).score || 0}/100`, `Keywords: ${(d.keywords || {}).score || 0}/100`,
@@ -3748,7 +3748,7 @@ function exportPDF() {
 
   // Top 10 actions prioritaires
   doc.setFontSize(12);
-  doc.setTextColor(255, 184, 48);
+  doc.setTextColor(107, 155, 255);
   doc.setFont('helvetica', 'bold');
   doc.text('TOP 10 ACTIONS PRIORITAIRES', 40, y);
   y += 18;
@@ -3764,10 +3764,10 @@ function exportPDF() {
   topActions.slice(0, 10).forEach((r, i) => {
     if (y > H - 40) y = pdfNewPage();
     const colorMap = { high: [248, 113, 113], medium: [251, 191, 36], low: [96, 165, 250] };
-    const c = colorMap[r.priority] || [255, 184, 48];
+    const c = colorMap[r.priority] || [107, 155, 255];
     doc.setFillColor(...c);
     doc.rect(40, y - 4, 3, 14, 'F');
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.setFont('helvetica', 'bold');
     doc.text(`${i + 1}.`, 48, y + 6);
     doc.setFont('helvetica', 'normal');
@@ -3781,11 +3781,11 @@ function exportPDF() {
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);
     doc.setFontSize(8);
-    doc.setTextColor(107, 100, 87);
-    doc.text(`Busytello SEO & GEO Audit — busytello.com — Page ${i}/${totalPages}`, W / 2, H - 15, { align: 'center' });
+    doc.setTextColor(116, 132, 154);
+    doc.text(`SA Audit · safwan.ch · Page ${i}/${totalPages}`, W / 2, H - 15, { align: 'center' });
   }
 
-  doc.save(`busytello-audit-${d.meta.host}-${Date.now()}.pdf`);
+  doc.save(`sa-audit-${d.meta.host}-${Date.now()}.pdf`);
 }
 
 // ---------- EXPORT COMPARISON CSV ----------
@@ -3811,7 +3811,7 @@ function exportComparisonCSV() {
     c.headings.counts.h1
   ]);
   const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-  downloadBlob(new Blob([csv], { type: 'text/csv' }), `busytello-comparison-${Date.now()}.csv`);
+  downloadBlob(new Blob([csv], { type: 'text/csv' }), `sa-audit-comparaison-${Date.now()}.csv`);
 }
 
 // ---------- CLIPBOARD HELPER ----------
@@ -4272,7 +4272,7 @@ function pdfRenderCROPage(doc, d, pdfNewPage, pdfSection, pdfCheckItem) {
   let y = pdfNewPage();
   y = pdfSection('CRO — CONVERSION RATE OPTIMIZATION', y);
 
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text(`Score CRO: ${cro.score || 0}/100`, 40, y);
@@ -4291,13 +4291,13 @@ function pdfRenderCROPage(doc, d, pdfNewPage, pdfSection, pdfCheckItem) {
   // CTAs
   const ctas = cro.ctas || [];
   if (ctas.length > 0) {
-    doc.setTextColor(255, 184, 48);
+    doc.setTextColor(107, 155, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.text(`CTAs détectés (${ctas.length})`, 40, y);
     y += 14;
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(245, 241, 232);
+    doc.setTextColor(238, 243, 250);
     doc.setFontSize(9);
     ctas.slice(0, 8).forEach(cta => {
       const text = typeof cta === 'string' ? cta : cta.text || '';
@@ -4317,17 +4317,17 @@ function pdfRenderSocialPage(doc, d, pdfNewPage, pdfSection) {
   let y = pdfNewPage();
   y = pdfSection('PROFILS SOCIAUX', y);
 
-  doc.setTextColor(245, 241, 232);
+  doc.setTextColor(238, 243, 250);
   doc.setFontSize(10);
   doc.text(`Profils détectés: ${profiles.length}`, 40, y);
   y += 18;
 
   doc.setFontSize(9);
   profiles.slice(0, 15).forEach(p => {
-    doc.setTextColor(255, 184, 48);
+    doc.setTextColor(107, 155, 255);
     doc.setFont('helvetica', 'bold');
     doc.text(p.platform || 'Inconnu', 40, y);
-    doc.setTextColor(184, 176, 160);
+    doc.setTextColor(168, 181, 198);
     doc.setFont('helvetica', 'normal');
     const urlText = doc.splitTextToSize(p.url || '—', W - 160);
     doc.text(urlText[0], 130, y);
@@ -4390,10 +4390,10 @@ function renderEmptyState(icon, message) {
 
 // ---------- GLOBAL ERROR HANDLER ----------
 window.addEventListener('error', (e) => {
-  console.error('Busytello UNCAUGHT:', e.message, e.filename, e.lineno);
+  console.error('SA Audit UNCAUGHT:', e.message, e.filename, e.lineno);
 });
 window.addEventListener('unhandledrejection', (e) => {
-  console.error('Busytello UNHANDLED PROMISE:', e.reason);
+  console.error('SA Audit UNHANDLED PROMISE:', e.reason);
 });
 
 // ---------- SPA NAVIGATION DETECTION ----------

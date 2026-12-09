@@ -1,12 +1,12 @@
-// Busytello SEO & GEO Analyzer
+// SA Audit, analyse SEO & GEO de la page
 // This script is INJECTED into the active page via chrome.scripting.executeScript
 // It returns a structured analysis object.
 // Enhanced with advanced SEO/GEO/CRO analysis.
 
-(function busytelloAnalyze() {
+(function saAuditAnalyze() {
   // ---------- SAFE EXECUTION HELPER ----------
   function safe(fn) {
-    try { return fn(); } catch (e) { console.warn('Busytello analysis error:', e.message); return null; }
+    try { return fn(); } catch (e) { console.warn('SA Audit, erreur d\'analyse :', e.message); return null; }
   }
 
   const url = location.href;
