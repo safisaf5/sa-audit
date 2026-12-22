@@ -2128,7 +2128,7 @@ function renderKeywords(d) {
         const severity = alert.severity || 'medium';
         return `
           <div class="bt-reco ${severity}">
-            <span class="tag">${escapeHtml(alert.keyword || 'KW')}</span>
+            <span class="tag">${escapeHtml(alert.word || 'KW')}</span>
             <span class="body">${escapeHtml(alert.message || `Densité excessive: ${alert.density || '?'}%`)}</span>
             <span class="bt-pill ${severity === 'high' ? 'error' : 'warning'}" style="font-size:9px; margin-left:auto;">${escapeHtml(severity)}</span>
           </div>
@@ -2142,7 +2142,7 @@ function renderKeywords(d) {
       ${consistencyIssues.map(issue => `
         <div class="bt-reco medium">
           <span class="tag">Cohérence</span>
-          <span class="body">${escapeHtml(issue.message || issue)}</span>
+          <span class="body">${escapeHtml(issue.message || issue.type || issue)}</span>
         </div>
       `).join('')}
     </div>` : ''}

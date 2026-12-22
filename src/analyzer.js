@@ -440,9 +440,9 @@
     const stuffingAlerts = [];
     kw1.forEach(kw => {
       if (kw.density > 4) {
-        stuffingAlerts.push({ word: kw.word, density: kw.density, severity: 'error', type: 'high_density' });
+        stuffingAlerts.push({ word: kw.word, density: kw.density, severity: 'error', type: 'high_density', message: `« ${kw.word} » revient trop souvent : densité de ${kw.density} %` });
       } else if (kw.density > 2.5) {
-        stuffingAlerts.push({ word: kw.word, density: kw.density, severity: 'warning', type: 'elevated_density' });
+        stuffingAlerts.push({ word: kw.word, density: kw.density, severity: 'warning', type: 'elevated_density', message: `« ${kw.word} » a une densité élevée : ${kw.density} %` });
       }
     });
 
@@ -455,7 +455,7 @@
       });
       Object.entries(headingWordFreq).forEach(([word, count]) => {
         if (count > allHeadings.length * 0.5 && count >= 3) {
-          stuffingAlerts.push({ word, count, severity: 'warning', type: 'heading_repetition' });
+          stuffingAlerts.push({ word, count, severity: 'warning', type: 'heading_repetition', message: `« ${word} » est répété dans ${count} titres` });
         }
       });
     }
@@ -474,13 +474,13 @@
     const bodyLower = mainText.toLowerCase();
     titleWords.forEach(w => {
       if (!containsWord(bodyLower, w)) {
-        consistencyIssues.push({ type: 'title_not_in_body', word: w, severity: 'warning' });
+        consistencyIssues.push({ type: 'title_not_in_body', word: w, severity: 'warning', message: `« ${w} » est dans la balise title mais pas dans le texte` });
       }
     });
 
     h1Words.forEach(w => {
       if (!allSubHeadings.some(h => containsWord(h, w))) {
-        consistencyIssues.push({ type: 'h1_not_in_subheadings', word: w, severity: 'info' });
+        consistencyIssues.push({ type: 'h1_not_in_subheadings', word: w, severity: 'info', message: `« ${w} » est dans le H1 mais dans aucun sous-titre` });
       }
     });
 
@@ -489,14 +489,14 @@
     if (hasAnyBold) {
       importantKw.forEach(w => {
         if (!containsWord(allBoldText, w)) {
-          consistencyIssues.push({ type: 'important_not_bold', word: w, severity: 'info' });
+          consistencyIssues.push({ type: 'important_not_bold', word: w, severity: 'info', message: `« ${w} » est un mot-clé important jamais mis en gras` });
         }
       });
     }
 
     titleWords.forEach(w => {
       if (!containsWord(firstParagraphWords, w)) {
-        consistencyIssues.push({ type: 'title_not_in_first_para', word: w, severity: 'info' });
+        consistencyIssues.push({ type: 'title_not_in_first_para', word: w, severity: 'info', message: `« ${w} » est dans la balise title mais pas dans le premier paragraphe` });
       }
     });
 
@@ -2707,7 +2707,9 @@
   ldJsonNodes.forEach((s, idx) => {
     try {
       const data = JSON.parse(s.textContent);
-      const arr = Array.isArray(data) ? data : [data];
+      // Un @graph porte le @context pour tous les éléments qu'il contient
+      const arr = (Array.isArray(data) ? data : [data]).flatMap(item =>
+        Array.isArray(item['@graph']) ? item['@graph'].map(g => ({ '@context': item['@context'], ...g })) : [item]);
       arr.forEach(item => {
         if (!item['@context']) schemaIssues.push({ id: idx, issue: '@context manquant', type: item['@type'] || 'unknown' });
         if (!item['@type']) schemaIssues.push({ id: idx, issue: '@type manquant', type: 'unknown' });
@@ -2824,9 +2826,10 @@
   // ===== SERP Eligibility (dynamic) =====
   if (serpEligibility && serpEligibility.features && serpEligibility.features.length > 0) {
     serpEligibility.features.forEach(f => {
-      if (f.status === 'partial' || f.status === 'missing' || !f.eligible) {
-        const fix = f.fix || f.suggestion || ('Optimisez pour le résultat enrichi : ' + (f.name || f.type));
-        recommendations.push({ category: 'SEO', priority: f.status === 'partial' ? 'medium' : 'low', text: fix, detail: 'Feature SERP "' + (f.name || f.type) + '" : ' + (f.status || 'non éligible') + '. Ajoutez les données structurées requises.', tab: 'rich-results' });
+      // Sans correctif ni début de balisage (recette, événement...), le format ne concerne pas la page
+      if (!f.eligible && (f.fix || f.partial)) {
+        const fix = f.fix || ('Optimisez pour le résultat enrichi : ' + f.feature);
+        recommendations.push({ category: 'SEO', priority: f.partial ? 'medium' : 'low', text: fix, detail: 'Feature SERP "' + f.feature + '" : ' + (f.partial ? 'partielle' : 'non éligible') + '. Ajoutez les données structurées requises.', tab: 'rich-results' });
       }
     });
   }
@@ -2834,7 +2837,7 @@
   // ===== Security =====
   if (securitySeo && securitySeo.checks && securitySeo.checks.length > 0) {
     securitySeo.checks.filter(c => !c.passed && !c.ok).forEach(c => {
-      recommendations.push({ category: 'Security', priority: (c.name || '').toLowerCase().includes('csp') ? 'high' : 'medium', text: c.fix || c.recommendation || ('Problème de sécurité : ' + (c.name || c.check)), detail: c.detail || ('Vérification de sécurité échouée : ' + (c.name || c.check)), tab: 'security' });
+      recommendations.push({ category: 'Security', priority: (c.name || '').toLowerCase().includes('csp') ? 'high' : 'medium', text: c.fix || c.recommendation || ('Problème de sécurité : ' + (c.label || c.name || c.id)), detail: c.detail || ('Vérification de sécurité échouée : ' + (c.label || c.name || c.id)), tab: 'security' });
     });
   }
   if (protocol !== 'https:') recommendations.push({ category: 'Security', priority: 'high', text: 'Migrez vers HTTPS — requis pour le SEO et la confiance utilisateur', detail: 'Votre site utilise HTTP. Google pénalise les sites non-HTTPS et les navigateurs affichent des avertissements.', tab: 'security' });
