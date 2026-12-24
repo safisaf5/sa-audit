@@ -1,7 +1,7 @@
 // Les règles de l'audit. Fonction pure : relevés en entrée, constats en sortie.
 // Chaque constat donne le fait mesuré, la raison, le correctif et sa source.
-import { isAllowed, AI_BOTS } from './robots.js';
-import { auditSchema, findProp, propName } from './schema.js';
+import { isAllowed, trainingPreference, AI_BOTS } from './robots.js';
+import { auditSchema, expired, findProp, propName } from './schema.js';
 
 const G = 'https://developers.google.com/search/docs/';
 const W = 'https://www.w3.org/WAI/WCAG22/Understanding/';
@@ -18,8 +18,15 @@ const S = {
   openai: ['OpenAI, robots', 'https://developers.openai.com/api/docs/bots'], og: ['Protocole Open Graph', 'https://ogp.me/'],
   contrast: ['WCAG 2.2, contraste', W + 'contrast-minimum.html'], target: ['WCAG 2.2, taille des cibles', W + 'target-size-minimum.html'], name: ['WCAG 2.2, nom et rôle', W + 'name-role-value.html'], nontext: ['WCAG 2.2, contenu non textuel', W + 'non-text-content.html'], resize: ['WCAG 2.2, agrandissement', W + 'resize-text.html'],
   lcp: ['web.dev, LCP', 'https://web.dev/articles/optimize-lcp'], cls: ['web.dev, CLS', 'https://web.dev/articles/optimize-cls'], dom: ['Chrome, taille du DOM', 'https://developer.chrome.com/docs/performance/insights/dom-size'],
+  googlebot: ['Google, limites de Googlebot', G + 'crawling-indexing/googlebot'], url: ['Google, structure des adresses', G + 'crawling-indexing/url-structure'], favicon: ['Google, favicon', G + 'appearance/favicon-in-search'], siteName: ['Google, nom du site', G + 'appearance/site-names'],
+  helpful: ['Google, contenu utile et fiable', G + 'fundamentals/creating-helpful-content'], discover: ['Google Discover', G + 'appearance/google-discover'], veil: ['Google, fenêtres intrusives', G + 'appearance/avoid-intrusive-interstitials'], breadcrumb: ['Google, fil d’Ariane', G + 'appearance/structured-data/breadcrumb'], reviews: ['Google, avis', G + 'appearance/structured-data/review-snippet'],
+  spam: ['Google, règles antispam', G + 'essentials/spam-policies'], control: ['Google, contrôle de l’usage par l’IA', G + 'fundamentals/gen-ai-controls'], training: ['Google, refus d’entraînement partagé', 'https://developers.google.com/search/blog/2026/10/ai-training-control'],
+  agents: ['web.dev, sites lisibles par les agents', 'https://web.dev/articles/ai-agent-site-ux'], webmcp: ['Chrome, WebMCP', 'https://developer.chrome.com/docs/ai/webmcp'], ttfb: ['web.dev, réponse du serveur', 'https://web.dev/articles/ttfb'], latency: ['Chrome, latence du document', 'https://developer.chrome.com/docs/performance/insights/document-latency'],
+  captions: ['WCAG 2.2, sous-titres', W + 'captions-prerecorded.html'], pause: ['WCAG 2.2, pause et arrêt', W + 'pause-stop-hide.html'], purpose: ['WCAG 2.2, finalité des champs', W + 'identify-input-purpose.html'], order: ['WCAG 2.2, parcours au clavier', W + 'focus-order.html'],
+  csp: ['MDN, Content-Security-Policy', 'https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP'], lpd: ['PFPDT, devoir d’informer', 'https://www.edoeb.admin.ch/fr/devoir-dinformer'],
   hsts: ['MDN, HSTS', 'https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security'], mixed: ['MDN, contenu mixte', 'https://developer.mozilla.org/docs/Web/Security/Defenses/Mixed_content'], xcto: ['MDN, X-Content-Type-Options', 'https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options']
 };
+export const SOURCES = S;
 export const AREAS = { indexation: 'Indexation', contenu: 'Contenu', liens: 'Liens', images: 'Images', donnees: 'Données structurées', partage: 'Partage', ia: 'Visibilité dans les IA', mobile: 'Mobile et accessibilité', vitesse: 'Vitesse', securite: 'Sécurité', conversion: 'Conversion' };
 
 const n = (x, one, many) => `${x.toLocaleString('fr-CH')} ${x > 1 ? many || one + 's' : one}`;
@@ -31,7 +38,7 @@ const VAGUE = /^(?:ici|cliquez ici|cliquer ici|en savoir plus|lire la suite|lire
 export function parseDirectives(...values) {
   const s = values.filter(Boolean).join(',').toLowerCase();
   const num = k => { const m = s.match(new RegExp(k + '\\s*:\\s*(-?\\w+)')); return m ? m[1] : null; };
-  return { noindex: /\bnoindex\b|\bnone\b/.test(s), nofollow: /\bnofollow\b|\bnone\b/.test(s), nosnippet: /\bnosnippet\b/.test(s), maxSnippet: num('max-snippet'), maxImage: num('max-image-preview'), raw: s };
+  return { noindex: /\bnoindex\b|\bnone\b/.test(s), nofollow: /\bnofollow\b|\bnone\b/.test(s), nosnippet: /\bnosnippet\b/.test(s), maxSnippet: num('max-snippet'), maxImage: num('max-image-preview'), until: (s.match(/unavailable_after\s*:\s*([^,]+)/) || [])[1]?.trim() || null, dead: ['noarchive', 'nocache', 'nositelinkssearchbox'].filter(k => new RegExp('\\b' + k + '\\b').test(s)), raw: s };
 }
 
 export function evaluate(d, x = {}) {
@@ -40,7 +47,7 @@ export function evaluate(d, x = {}) {
   const m = d.meta, http = x.http || null, raw = x.raw || null, robots = x.robots || null, sitemap = x.sitemap || null;
   const headers = http?.headers || {};
   const dir = parseDirectives(m.robots, m.googlebot, headers['x-robots-tag']);
-  const schema = auditSchema(d.jsonld);
+  const schema = auditSchema(d.jsonld), w = d.web || {};
   const measure = x.measure || (s => s.length * 9.6);
 
   // ===== Indexation =====
@@ -85,6 +92,18 @@ export function evaluate(d, x = {}) {
     if (!m.hreflang.some(h => h.lang === 'x-default')) add('xdefault', 'indexation', {}, 'info', 'Pas de version x-default', { why: 'Facultatif. Elle indique quelle page montrer aux langues non prévues.', src: 'hreflang' });
   }
 
+  const until = dir.until ? Date.parse(dir.until) : NaN;
+  if (until < d.at) add('until', 'indexation', { seo: 14, ia: 8 }, 'fail', 'La page a demandé à disparaître de Google', { detail: `unavailable_after : ${dir.until}`, why: 'La date est passée : Google ne montre plus la page.', fix: 'Retirez cette consigne ou repoussez la date.', src: 'robotsMeta', block: true });
+  if (dir.dead.length) add('meta-old', 'indexation', {}, 'info', `Consigne ignorée par Google : ${dir.dead.join(', ')}`, { why: 'Google a cessé de les utiliser. Vous pouvez les retirer.', src: 'robotsMeta' });
+  const htmlSize = d.perf.html || raw?.size || 0, mb = b => (b / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+  if (htmlSize > 2097152) add('html-size', 'indexation', { seo: 8, ia: 5 }, 'fail', `Page trop lourde pour Googlebot : ${mb(htmlSize)} de HTML`, { why: 'Googlebot lit les 2 premiers Mo, sans compression. La suite n’est pas indexée.', fix: 'Sortez du HTML les données, images et styles intégrés.', src: 'googlebot' });
+  else if (htmlSize > 1048576) add('html-size', 'indexation', { seo: 2 }, 'warn', `HTML lourd : ${mb(htmlSize)}`, { why: 'Googlebot s’arrête à 2 Mo, sans compression.', fix: 'Allégez les données et styles intégrés à la page.', src: 'googlebot' });
+  if (w.big?.length) add('file-size', 'indexation', { seo: 3 }, 'warn', `${n(w.big.length, 'fichier')} au-delà de 2 Mo`, { detail: w.big.map(b => `${mb(b.size)} : ${b.url.split('?')[0]}`).join('\n'), why: 'Googlebot coupe chaque script et chaque feuille de style à 2 Mo. Un script coupé ne s’exécute pas.', fix: 'Découpez ce fichier.', src: 'googlebot' });
+  if (w.hashRoute) add('hash', 'indexation', { seo: 6 }, 'fail', 'L’adresse de la page est écrite après un #', { detail: m.url, why: 'Google ne tient pas compte de ce qui suit le # : toutes vos pages n’en font qu’une.', fix: 'Passez à de vraies adresses, avec l’API History.', src: 'url' });
+  const at = new URL(m.url), params = [...at.searchParams.keys()].filter(k => !/^(?:utm_|gclid|fbclid|msclkid)/.test(k)).length;
+  const urlNotes = [/_/.test(at.pathname) && 'mots séparés par _ au lieu de -', params > 3 && `${params} paramètres`, /[?&;](?:sid|sessionid|phpsessid|jsessionid)=/i.test(m.url) && 'identifiant de session'].filter(Boolean);
+  if (urlNotes.length) add('url', 'indexation', {}, 'info', `Adresse perfectible : ${urlNotes.join(', ')}`, { why: 'Google conseille des tirets entre les mots et le moins de paramètres possible.', fix: 'Appliquez-le aux nouvelles pages. Changer une adresse déjà bien classée demande une redirection et comporte un risque.', src: 'url' });
+
   // ===== Contenu =====
   if (!m.title) add('title', 'contenu', { seo: 10, ia: 4 }, 'fail', 'La page n’a pas de titre', { why: 'C’est la ligne cliquable dans Google.', fix: 'Ajoutez une balise <title> qui dit ce que la page propose, et pour qui.', src: 'title' });
   else {
@@ -124,6 +143,13 @@ export function evaluate(d, x = {}) {
     add('query', 'contenu', { seo: 7, ia: 5 }, missing.length === 0 ? 'ok' : missing.length > 1 ? 'fail' : 'warn', missing.length ? `« ${x.query} » manque dans ${missing.map(p => p.label).join(' et ')}` : `« ${x.query} » est bien traité en haut de page`, missing.length ? { why: 'La pertinence pour la question posée est le premier facteur de citation mesuré par les études récentes.', fix: 'Reprenez les mots de la requête, naturellement, dans ces emplacements.', src: 'cited' } : {});
   }
 
+  if (w.veil && !w.veil.cookie && !w.veil.age) add('veil', 'contenu', { seo: 4 }, 'warn', 'Une fenêtre recouvre la page', { detail: `Environ ${w.veil.share} % de l’écran au moment de l’analyse`, why: 'Google demande de ne pas masquer le contenu à l’arrivée. Une fenêtre exigée par la loi fait exception.', fix: 'Remplacez-la par un bandeau, ou affichez-la après une action du visiteur.', show: 'veil', src: 'veil' });
+  if (d.a11y.contrast.invisible) add('invisible', 'contenu', { seo: 3 }, 'warn', `${n(d.a11y.contrast.invisible, 'texte')} de la couleur du fond`, { why: 'Un texte invisible peut passer pour du texte caché, contraire aux règles antispam de Google. Il s’agit parfois d’une animation pas encore jouée.', fix: 'Regardez chaque passage et rendez-le lisible, ou supprimez-le.', show: 'invisible', src: 'spam' });
+  if (d.type === 'article') {
+    const signed = w.byline || m.author || findProp(schema.items, 'author');
+    add('byline', 'contenu', { seo: 3, ia: 3 }, w.byline ? 'ok' : 'warn', w.byline ? 'L’article est signé' : signed ? 'L’auteur est dans le code, pas sur la page' : 'L’article n’est pas signé', w.byline ? {} : { why: 'Google demande si le lecteur voit qui a écrit, et s’il peut en savoir plus sur cette personne.', fix: 'Affichez le nom sous le titre, avec un lien vers une page de présentation.', src: 'helpful' });
+  }
+
   // ===== Images =====
   if (d.imageCount) {
     const no = d.images.filter(i => i.noAlt).length;
@@ -137,6 +163,13 @@ export function evaluate(d, x = {}) {
     if (old > 2) add('img-format', 'images', {}, 'info', `${n(old, 'image')} en JPEG ou PNG`, { why: 'WebP et AVIF donnent la même qualité avec moins de poids.', src: 'images' });
     const nodim = d.images.filter(i => !i.dims && i.dw > 40 && i.first).length;
     if (nodim) add('img-dims', 'images', { seo: 1 }, 'warn', `${n(nodim, 'image')} en haut de page sans dimensions`, { why: 'La page bouge quand elles arrivent.', fix: 'Ajoutez width et height à la balise img.', src: 'cls' });
+  }
+
+  if (w.bgImages) add('img-bg', 'images', {}, 'info', `${n(w.bgImages, 'grande image')} en arrière-plan CSS`.replace('grande images', 'grandes images'), { why: 'Google n’indexe pas les images placées en CSS.', fix: 'Si l’image montre votre travail ou un produit, utilisez une balise img avec un texte alt.', src: 'images' });
+  if (d.type === 'article') {
+    const wide = x.ogSize?.w || m.og.width, big = dir.maxImage === 'large';
+    if (!big || (wide && wide < 1200)) add('discover', 'images', { seo: 1 }, 'warn', 'Image trop limitée pour Google Discover', { detail: [!big && 'max-image-preview:large absent', wide && wide < 1200 && `image de partage large de ${wide} px, il en faut 1200`].filter(Boolean).join('\n'), why: 'Discover montre de grandes images si la page l’autorise.', fix: 'Autorisez les grands aperçus, avec une image de 1200 px au format 16:9.', code: big ? undefined : '<meta name="robots" content="max-image-preview:large">', src: 'discover' });
+    else add('discover', 'images', { seo: 1 }, 'ok', 'Grands aperçus d’image autorisés');
   }
 
   // ===== Liens =====
@@ -156,12 +189,25 @@ export function evaluate(d, x = {}) {
 
   // ===== Données structurées =====
   if (schema.errors.length) add('ld-error', 'donnees', { seo: 6, ia: 4 }, 'fail', `${n(schema.errors.length, 'erreur')} dans le JSON-LD`, { detail: schema.errors.map(e => `Bloc ${e.block} : ${e.message}`).join('\n'), why: 'Un bloc mal écrit est ignoré en entier.', fix: 'Corrigez la syntaxe, puis contrôlez avec le test de Google.', src: 'schema' });
-  const broken = schema.items.filter(i => i.missing.length);
+  const broken = schema.items.filter(i => i.missing.length && i.kind !== 'WebSite'); // le nom du site a son propre contrôle, sur la page d'accueil
   if (broken.length) add('ld-missing', 'donnees', { seo: 5, ia: 2 }, 'warn', 'Des propriétés obligatoires manquent', { detail: broken.slice(0, 5).map(i => `${i.label} : ${i.missing.map(propName).join(', ')}`).join('\n'), why: 'Sans elles, Google n’affiche pas le résultat enrichi.', fix: 'Complétez les propriétés listées.', src: 'schema' });
   if (!d.jsonld.length && !d.micro.length) add('ld', 'donnees', { seo: 5, ia: 5 }, 'warn', 'Aucune donnée structurée', { why: 'Google s’en sert pour les résultats enrichis. Ce n’est pas une condition pour apparaître dans ses réponses IA.', fix: 'Commencez par LocalBusiness pour un commerce, ou ProfilePage pour une personne. Le générateur est dans l’onglet Outils.', src: 'schema' });
   else if (!schema.errors.length) add('ld', 'donnees', { seo: 5, ia: 5 }, 'ok', `Données structurées : ${(schema.types.length ? schema.types : d.micro).slice(0, 5).join(', ')}`);
   const retired = schema.items.filter(i => i.retired);
   if (retired.length) add('ld-retired', 'donnees', {}, 'info', `Balisage sans effet visible : ${[...new Set(retired.flatMap(i => i.types))].join(', ')}`, { detail: [...new Set(retired.map(i => `${i.types.join(', ')} : ${i.retired}`))].join('\n'), why: 'Il ne nuit pas. D’autres moteurs peuvent encore le lire.', src: 'schema' });
+
+  const old = expired(schema.items, d.at);
+  if (old.length) add('ld-expired', 'donnees', { seo: 3 }, 'warn', 'Le balisage contient des dates dépassées', { detail: old.slice(0, 5).join('\n'), why: 'Google retire les offres d’emploi, prix et événements périmés de ses résultats enrichis.', fix: 'Mettez la date à jour ou retirez le balisage.', src: 'schema' });
+  if (schema.items.some(i => ['LocalBusiness', 'Organization'].includes(i.kind) && (i.data.aggregateRating || i.data.review))) add('ld-self', 'donnees', {}, 'info', 'Avis sur votre propre entreprise dans le balisage', { why: 'Google n’affiche pas d’étoiles pour les avis qu’une entreprise publie sur elle-même, même repris de Google ou Facebook.', fix: 'Gardez les avis sur la page si vous voulez. N’en attendez pas d’étoiles.', src: 'reviews' });
+  if (d.type === 'accueil') {
+    const ws = schema.items.find(i => i.kind === 'WebSite');
+    if (ws && !ws.missing.length) add('site-name', 'donnees', { seo: 2 }, 'ok', `Nom du site déclaré : ${cut(String(ws.data.name), 50)}`);
+    else add('site-name', 'donnees', { seo: 2 }, 'warn', 'Le nom du site n’est pas déclaré', { why: 'Google l’affiche au-dessus de chaque résultat. Le balisage WebSite est le signal qu’il regarde en premier.', fix: 'Ajoutez sur la page d’accueil :', code: `<script type="application/ld+json">\n${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: m.og.site_name || m.host.replace(/^www\./, ''), url: m.origin + '/' }, null, 2)}\n</script>`, src: 'siteName' });
+    const icons = w.icons || [], usable = icons.filter(i => !/\.(?:svg|webp|avif)(?:$|\?)|^data:image\/svg/i.test(i.url) && !/svg|webp|avif/i.test(i.type));
+    if (!icons.length) add('favicon', 'donnees', { seo: 1 }, 'warn', 'Pas de favicon déclarée', { why: 'Google montre cette icône à côté de votre nom dans les résultats.', fix: 'Ajoutez dans le <head> une image carrée de plus de 48 px :', code: '<link rel="icon" href="/favicon.png" sizes="96x96">', src: 'favicon' });
+    else if (!usable.length) add('favicon', 'donnees', { seo: 1 }, 'warn', 'Favicon dans un format que Google ne lit pas', { detail: icons.slice(0, 3).map(i => i.url.slice(0, 120)).join('\n'), why: 'Google accepte BMP, GIF, ICO, PNG, JPEG, PPM et TIFF. Le SVG n’en fait pas partie.', fix: 'Gardez le SVG et ajoutez une version PNG carrée :', code: '<link rel="icon" href="/favicon.png" sizes="96x96">', src: 'favicon' });
+    else add('favicon', 'donnees', { seo: 1 }, 'ok', 'Favicon lisible par Google');
+  } else if (at.pathname.split('/').filter(Boolean).length > 1 && !schema.types.includes('BreadcrumbList') && !d.micro.includes('BreadcrumbList')) add('crumbs', 'donnees', {}, 'info', 'Pas de fil d’Ariane balisé', { why: 'Google peut l’afficher à la place de l’adresse. Le générateur en prépare un.', src: 'breadcrumb' });
 
   // ===== Partage =====
   const og = m.og, noOg = [!og.title && 'og:title', !og.description && 'og:description', !og.image && 'og:image'].filter(Boolean);
@@ -177,7 +223,11 @@ export function evaluate(d, x = {}) {
     if (key.length) add('ai-bots', 'ia', { ia: 14 }, key.length > 2 ? 'fail' : 'warn', `${n(key.length, 'robot')} de recherche IA ${key.length > 1 ? 'bloqués' : 'bloqué'}`, { detail: key.map(b => `${b.id} (${b.by}), ligne ${b.rule.line}`).join('\n'), why: 'Ces robots alimentent les réponses avec lien vers votre site. Ils sont distincts des robots d’entraînement.', fix: 'Autorisez-les dans robots.txt :', code: key.map(b => `User-agent: ${b.id}\nAllow: /`).join('\n\n'), src: 'openai' });
     else add('ai-bots', 'ia', { ia: 14 }, 'ok', 'Les robots de recherche des IA peuvent lire la page');
     const tr = st.filter(b => b.role === 'train' && !b.allowed);
-    add('ai-train', 'ia', {}, 'info', tr.length ? `Entraînement refusé à ${tr.map(b => b.id).join(', ')}` : 'Les robots d’entraînement sont autorisés', { why: 'C’est votre choix. Refuser l’entraînement ne vous retire pas des résultats de recherche des IA.', src: 'openai' });
+    const pref = trainingPreference(robots, m.url);
+    out.training = pref;
+    if (pref.shared === 'non' || pref.signal === 'non') add('ai-pref', 'ia', {}, 'info', 'Refus d’entraînement déclaré pour toutes les IA', { detail: [pref.shared === 'non' && 'Groupe __usage_ai-training dans robots.txt', pref.signal === 'non' && `Signal : ${robots.signals.join(' ; ')}`].filter(Boolean).join('\n'), why: 'Anthropic dit lire ce signal depuis le 30 octobre 2026. Google prévoit de le suivre en 2027. Votre présence dans la recherche n’est pas touchée.', src: 'training' });
+    else if (tr.length > 1 && !pref.shared) add('ai-pref', 'ia', {}, 'info', 'Une seule règle peut remplacer votre liste de robots', { why: 'Vous refusez l’entraînement robot par robot. Un signal commun existe depuis octobre 2026 : Anthropic le lit, Google prévoit de le suivre en 2027. Gardez vos règles actuelles en attendant.', code: 'User-agent: __usage_ai-training\nDisallow: /', src: 'training' });
+    if (tr.length || (pref.shared !== 'non' && pref.signal !== 'non')) add('ai-train', 'ia', {}, 'info', tr.length ? `Entraînement refusé à ${tr.map(b => b.id).join(', ')}` : 'Les robots d’entraînement sont autorisés', { why: 'C’est votre choix. Refuser l’entraînement ne vous retire pas des résultats de recherche des IA.', src: 'openai' });
   }
   if (raw && !raw.failed) {
     const p = raw.share;
@@ -208,6 +258,10 @@ export function evaluate(d, x = {}) {
   }
   if (x.llms !== undefined) add('llms', 'ia', {}, 'info', x.llms ? 'Un fichier llms.txt existe' : 'Pas de fichier llms.txt', { why: 'Google indique ne pas s’en servir. Aucun point n’est donné ni retiré.', src: 'ai' });
 
+  add('ai-google', 'ia', {}, 'info', 'Réponses IA de Google : un réglage à vérifier dans Search Console', { why: 'Depuis 2026, un site peut être exclu d’AI Overviews et d’AI Mode par un réglage de Search Console. Aucun outil extérieur ne peut le lire.', fix: 'Search Console, Paramètres : vérifiez que le site est inclus.', src: 'control' });
+  if (w.fake > 2) add('agent-click', 'ia', { ia: 3, seo: 1 }, 'warn', `${n(w.fake, 'zone')} cliquable${w.fake > 1 ? 's' : ''} sans lien ni bouton`, { why: 'Un agent IA, un clavier ou un lecteur d’écran ne les reconnaît pas comme des actions.', fix: 'Utilisez <a> ou <button>. À défaut, ajoutez role="button" et tabindex="0".', show: 'fake', src: 'agents' });
+  add('webmcp', 'ia', {}, 'info', w.tools?.length ? `${n(w.tools.length, 'formulaire')} ouvert${w.tools.length > 1 ? 's' : ''} aux agents (WebMCP)` : 'Aucun formulaire décrit pour les agents (WebMCP)', { ...(w.tools?.length ? { detail: w.tools.join(', ') } : {}), why: 'WebMCP est un projet de norme, encore en essai dans Chrome. Aucun point n’est donné ni retiré. Seuls les formulaires annotés en HTML sont visibles ici.', src: 'webmcp' });
+
   // ===== Mobile et accessibilité =====
   const a = d.a11y;
   if (!m.viewport) add('viewport', 'mobile', { seo: 7 }, 'fail', 'La page n’est pas réglée pour le mobile', { why: 'Sans balise viewport, un téléphone affiche la version ordinateur en réduit.', fix: 'Ajoutez dans le <head> :', code: '<meta name="viewport" content="width=device-width, initial-scale=1">', src: 'start' });
@@ -222,6 +276,12 @@ export function evaluate(d, x = {}) {
   if (a.unlabeled) add('labels', 'mobile', { seo: 1 }, 'warn', `${n(a.unlabeled, 'champ')} de formulaire sans étiquette`, { why: 'Un lecteur d’écran ne dit pas quoi écrire. Le placeholder ne suffit pas.', fix: 'Associez un <label> à chaque champ.', show: 'labels', src: 'name' });
   if (a.nameless) add('btn-name', 'mobile', { seo: 1 }, 'warn', `${n(a.nameless, 'bouton')} sans nom`, { why: 'Un lecteur d’écran annonce seulement « bouton ».', fix: 'Ajoutez un aria-label.', show: 'buttons', src: 'name' });
   if (a.small > 3) add('targets', 'mobile', { seo: 1 }, 'warn', `${n(a.small, 'zone')} à toucher de moins de 24 pixels`, { why: 'Difficile à viser avec le pouce.', fix: 'Agrandissez la zone avec du padding.', show: 'targets', src: 'target' });
+  if (w.frames) add('frames', 'mobile', { seo: 1 }, 'warn', `${n(w.frames, 'cadre')} sans titre`, { why: 'Un lecteur d’écran annonce une carte ou une vidéo sans dire ce que c’est.', fix: 'Ajoutez title="Plan d’accès" ou l’équivalent à la balise iframe.', show: 'frames', src: 'name' });
+  if (w.ghost) add('ghost', 'mobile', { seo: 1 }, 'warn', `${n(w.ghost, 'élément')} actif${w.ghost > 1 ? 's' : ''} mais masqué${w.ghost > 1 ? 's' : ''} aux lecteurs d’écran`, { why: 'Le clavier s’arrête dessus, et le lecteur d’écran reste muet.', fix: 'Retirez aria-hidden, ou ajoutez l’attribut inert à la zone.', show: 'ghost', src: 'name' });
+  if (w.tabindex) add('tabindex', 'mobile', {}, 'warn', `${n(w.tabindex, 'élément')} avec un tabindex positif`, { why: 'L’ordre de passage au clavier ne suit plus celui de la page.', fix: 'Remplacez par tabindex="0" et réglez l’ordre dans le HTML.', src: 'order' });
+  if (w.noAuto) add('autofill', 'mobile', {}, 'warn', `${n(w.noAuto, 'champ')} sans remplissage automatique`, { why: 'Le navigateur ne sait pas proposer l’e-mail, le nom ou le téléphone déjà connus.', fix: 'Ajoutez autocomplete="email", "tel", "name" ou "postal-code".', show: 'autofill', src: 'purpose' });
+  if (w.noCaptions) add('captions', 'mobile', {}, 'info', `${n(w.noCaptions, 'vidéo')} sans piste de sous-titres`, { why: 'Obligatoire au niveau A des WCAG si la vidéo contient de la parole. Des sous-titres incrustés dans l’image conviennent aussi.', src: 'captions' });
+  if (w.moving) add('moving', 'mobile', {}, 'warn', `${n(w.moving, 'vidéo')} en lecture automatique sans bouton pause`, { why: 'Au-delà de cinq secondes, le visiteur doit pouvoir arrêter le mouvement.', fix: 'Ajoutez un bouton pause.', src: 'pause' });
   if (!a.main) add('main', 'mobile', { seo: 1, ia: 2 }, 'warn', 'Pas de balise <main>', { why: 'Elle sépare le contenu du menu et du pied de page, pour les lecteurs d’écran comme pour les outils qui extraient le texte.', fix: 'Entourez le contenu principal de <main>.', src: 'name' });
 
   // ===== Vitesse =====
@@ -230,6 +290,9 @@ export function evaluate(d, x = {}) {
     const lims = { lcp: [2500, 4000, 'Affichage du contenu (LCP)', v => (v / 1000).toFixed(1).replace('.', ',') + ' s'], inp: [200, 500, 'Réactivité (INP)', v => v + ' ms'], cls: [0.1, 0.25, 'Stabilité (CLS)', v => String(v).replace('.', ',')] };
     for (const [k, [good, poor, name, f]] of Object.entries(lims)) { const v = field[k]; if (v == null) continue; add('cwv-' + k, 'vitesse', { seo: 3 }, v <= good ? 'ok' : v <= poor ? 'warn' : 'fail', `${name} : ${f(v)} chez vos visiteurs`, v <= good ? {} : { detail: `Objectif : ${f(good)} ou moins`, why: 'Mesuré sur de vrais utilisateurs de Chrome mobile, sur 28 jours.', fix: 'Voyez les pistes dans l’onglet Vitesse.', src: k === 'cls' ? 'cls' : 'lcp' }); }
   } else if (lab?.score != null) add('psi', 'vitesse', { seo: 5 }, lab.score >= 90 ? 'ok' : lab.score >= 50 ? 'warn' : 'fail', `Performance mobile : ${lab.score} sur 100`, lab.score >= 90 ? {} : { why: 'Test en laboratoire : le site a trop peu de visites pour des mesures réelles.', fix: 'Voyez les pistes dans l’onglet Vitesse.', src: 'lcp' });
+  if (d.perf.ttfb > 1800) add('ttfb', 'vitesse', { seo: 2 }, 'warn', `Le serveur met ${(d.perf.ttfb / 1000).toFixed(1).replace('.', ',')} s à répondre`, { detail: 'Mesure de cette visite. Objectif : 0,8 s ou moins', why: 'Rien ne s’affiche avant cette réponse.', fix: 'Activez un cache, un CDN ou un hébergement plus proche.', src: 'ttfb' });
+  if (http?.ok && !headers['content-encoding'] && http.text?.length > 50000) add('compress', 'vitesse', { seo: 1 }, 'warn', 'Le HTML n’est pas compressé', { why: 'La compression divise souvent le poids du texte par quatre ou plus.', fix: 'Activez Brotli ou gzip sur le serveur.', src: 'latency' });
+  if (d.perf.protocol === 'http/1.1' && d.perf.reqs > 20) add('http1', 'vitesse', {}, 'info', 'Le serveur parle encore HTTP/1.1', { why: 'HTTP/2 et HTTP/3 chargent plusieurs fichiers en même temps sur une seule connexion.', fix: 'La plupart des hébergeurs l’activent d’un réglage.' });
   if (d.perf.lcpLazy) add('lcp-lazy', 'vitesse', { seo: 3 }, 'warn', 'L’image principale est chargée en différé', { detail: d.perf.lcpEl, why: 'loading="lazy" retarde l’élément le plus visible de la page.', fix: 'Retirez loading="lazy" et ajoutez fetchpriority="high" à cette image.', show: 'lcp', src: 'lcp' });
   if (d.perf.blocking > 3) add('blocking', 'vitesse', { seo: 1 }, 'warn', `${d.perf.blocking} scripts bloquent l’affichage`, { why: 'Le navigateur les télécharge avant de dessiner la page.', fix: 'Ajoutez defer ou async quand c’est possible.', src: 'lcp' });
   if (d.perf.nodes > 1500) add('dom', 'vitesse', {}, 'info', `${n(d.perf.nodes, 'élément')} dans la page`, { why: 'Au-delà de 1 500, un téléphone modeste peut peiner à chaque interaction.', src: 'dom' });
@@ -239,11 +302,14 @@ export function evaluate(d, x = {}) {
   else add('https', 'securite', { seo: 6 }, 'ok', 'Connexion chiffrée (HTTPS)');
   if (d.mixed.length) add('mixed', 'securite', { seo: 3 }, 'fail', `${n(d.mixed.length, 'fichier')} en http sur une page sécurisée`, { detail: d.mixed.slice(0, 5).join('\n'), why: 'Le navigateur bloque ou signale ces fichiers.', fix: 'Passez ces adresses en https.', src: 'mixed' });
   if (http?.status && Object.keys(headers).length) {
+    if (!headers['content-security-policy']) add('csp', 'securite', {}, 'info', 'Pas de politique de sécurité du contenu (CSP)', { why: 'Elle limite les dégâts si un script étranger se glisse dans la page. Sans effet sur le classement.', fix: 'Commencez avec Content-Security-Policy-Report-Only pour ne rien casser.', src: 'csp' });
     if (m.https && !headers['strict-transport-security']) add('hsts', 'securite', {}, 'info', 'En-tête HSTS absent', { why: 'Il force HTTPS dès la deuxième visite. Sans effet sur le classement.', code: 'Strict-Transport-Security: max-age=31536000', src: 'hsts' });
     if (!headers['x-content-type-options']) add('xcto', 'securite', {}, 'info', 'En-tête X-Content-Type-Options absent', { why: 'Il empêche le navigateur de deviner le type d’un fichier.', code: 'X-Content-Type-Options: nosniff', src: 'xcto' });
   }
 
   // ===== Conversion : seulement ce qui se constate =====
+  const collects = d.forms.some(f => !f.search && f.fields) || d.tech.some(t => ['Mesure', 'Publicité'].includes(t.cat));
+  if (collects && !w.privacy && d.web) add('privacy', 'conversion', {}, 'warn', 'Aucun lien vers une politique de confidentialité', { why: 'La page collecte des données, par un formulaire ou un outil de mesure. En Suisse, la LPD demande d’informer les personnes.', fix: 'Ajoutez un lien « Protection des données » en pied de page.', src: 'lpd' });
   if (d.contact.phoneText && !d.contact.phones.length) add('tel', 'conversion', {}, 'warn', 'Le numéro de téléphone n’est pas cliquable', { detail: d.contact.phoneText, why: 'Sur mobile, un appui doit lancer l’appel.', fix: 'Entourez le numéro d’un lien tel:.', code: `<a href="tel:${d.contact.phoneText.replace(/\(0\)/, '').replace(/[^\d+]/g, '')}">${d.contact.phoneText}</a>` });
   if (['accueil', 'produit'].includes(d.type)) {
     const f = d.actions.filter(z => z.first);
@@ -269,5 +335,5 @@ export function scoreOf(checks, key) {
 function finish(checks, schema, dir) {
   const order = { fail: 0, warn: 1, info: 2, ok: 3 };
   const list = [...checks].sort((a, b) => order[a.status] - order[b.status] || (b.seo + b.ia) - (a.seo + a.ia));
-  return { checks: list, seo: scoreOf(list, 'seo'), ia: scoreOf(list, 'ia'), schema, dir, bots: checks.bots || null, query: checks.query || null, count: s => list.filter(c => c.status === s).length };
+  return { checks: list, seo: scoreOf(list, 'seo'), ia: scoreOf(list, 'ia'), schema, dir, bots: checks.bots || null, training: checks.training || null, query: checks.query || null, count: s => list.filter(c => c.status === s).length };
 }

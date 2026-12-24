@@ -86,3 +86,6 @@ label.check { display: flex; align-items: baseline; gap: 9px; font-weight: 400; 
 .progress { margin: 14px 0 6px; font-weight: 600; } .psi { margin: 14px 0 20px; } .psi .muted { margin-top: 8px; } main > .line { margin-top: 14px; }
 #toast { position: fixed; left: 16px; right: 16px; bottom: 64px; background: var(--ink); color: var(--bg); padding: 10px 14px; opacity: 0; pointer-events: none; transition: opacity .15s; } #toast.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.todo { list-style: none; } .todo li { padding: 8px 0; border-bottom: 1px solid var(--line); } .todo p { margin: 2px 0 4px; } .links small { display: block; color: var(--muted, inherit); }
+@media (max-width: 385px) { .tabs { gap: 6px; padding: 0 14px; } .tabs button { font-size: 12.5px; } }

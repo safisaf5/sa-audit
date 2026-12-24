@@ -1,8 +1,9 @@
 // node --test tests/*.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import '../src/page/text.js';
-import { parseRobots, isAllowed } from '../src/core/robots.js';
-import { auditSchema, buildSchema, TEMPLATES } from '../src/core/schema.js';
-import { evaluate, parseDirectives, scoreOf } from '../src/core/rules.js';
+import { parseRobots, isAllowed, trainingPreference } from '../src/core/robots.js';
+import { auditSchema, buildSchema, expired, TEMPLATES } from '../src/core/schema.js';
+import { CHECKED_ON, MANUAL } from '../src/core/criteria.js';
+import { evaluate, parseDirectives, scoreOf, SOURCES } from '../src/core/rules.js';
 import { siteIssues, inSitemap, parsePsi } from '../src/core/net.js';
 import { csv, markdown, reportCsv, fileName } from '../src/core/export.js';
 const T = globalThis.SA_TEXT;
@@ -67,5 +68,41 @@ test('audit de site', () => {
 });
 test('sitemap : barre finale et www ignorés', () => assert.equal(inSitemap({ found: true, urls: [{ loc: 'https://www.a.ch/velo/' }] }, 'https://a.ch/velo'), true));
 test('PageSpeed : données réelles et repli sur le site', () => { const lh = { lighthouseVersion: '13', categories: { performance: { score: 0.9 } }, audits: { 'render-blocking-insight': { id: 'render-blocking-insight', score: 0, title: 'Blocage', description: 'x [y](https://z)', metricSavings: { LCP: 700 }, details: { items: [{ url: 'https://a.ch/a.css' }] } } } }; const r = parsePsi({ lighthouseResult: lh, originLoadingExperience: { metrics: { LARGEST_CONTENTFUL_PAINT_MS: { percentile: 2100 }, CUMULATIVE_LAYOUT_SHIFT_SCORE: { percentile: 5 } } } }); assert.equal(r.score, 90); assert.equal(r.field.cls, 0.05); assert.equal(r.field.origin, true); assert.equal(r.tips[0].text, 'x y'); });
+test('Googlebot : HTML limité à 2 Mo', () => { const f = html => get(evaluate(page({ perf: { ...page().perf, html } })), 'html-size')?.status; assert.deepEqual([f(50000), f(1.5e6), f(3e6)], [undefined, 'warn', 'fail']); });
+test('consignes robots : date passée et mots abandonnés', () => {
+  const r = evaluate(page({ meta: { robots: 'noarchive, unavailable_after: 2020-09-21' } }));
+  assert.equal(get(r, 'until').status, 'fail'); assert.ok(r.seo <= 20); assert.match(get(r, 'meta-old').title, /noarchive/);
+  assert.equal(get(evaluate(page({ meta: { robots: 'unavailable_after: 2030-01-01' } })), 'until'), undefined);
+});
+test('refus d’entraînement partagé : « * » ne compte pas', () => {
+  const f = t => trainingPreference(parseRobots(t), 'https://a.ch/x');
+  assert.equal(f('User-agent: *\nDisallow: /').shared, null); assert.equal(f('User-agent: __usage_ai-training\nDisallow: /').shared, 'non'); assert.equal(f('User-agent: __usage_ai-training\nAllow: /').shared, 'oui');
+  assert.equal(f('User-agent: *\nContent-Signal: search=yes, ai-train=no\nAllow: /').signal, 'non'); assert.equal(f('User-agent: *\nContent-Usage: train-ai=n').signal, 'non'); assert.equal(f('Content-Signal: ai-train=yes').signal, 'oui');
+  const r = t => evaluate(page(), { robots: { ...parseRobots(t), status: 200 } });
+  assert.equal(get(r('User-agent: __usage_ai-training\nDisallow: /'), 'ai-pref').status, 'info'); assert.equal(r('User-agent: __usage_ai-training\nDisallow: /').ia, r('').ia);
+});
+test('page d’accueil : nom du site et favicon', () => {
+  const f = (icons, data) => evaluate(page({ type: 'accueil', web: { icons }, jsonld: data ? [{ data }] : [] }));
+  const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Vélos Ada', url: 'https://a.ch/' };
+  assert.equal(get(f([{ url: 'https://a.ch/f.svg', type: 'image/svg+xml' }]), 'favicon').status, 'warn');
+  assert.equal(get(f([{ url: 'https://a.ch/f.svg', type: '' }, { url: 'https://a.ch/f.png', type: '' }]), 'favicon').status, 'ok');
+  assert.equal(get(f([]), 'favicon').status, 'warn'); assert.equal(get(f([], site), 'site-name').status, 'ok'); assert.equal(get(f([]), 'site-name').status, 'warn');
+  assert.equal(get(f([], { '@context': 'https://schema.org', '@type': 'WebSite', url: 'https://a.ch/' }), 'ld-missing'), undefined);
+});
+test('article : signature et image pour Discover', () => {
+  const f = (web, meta = {}, x = {}) => evaluate(page({ type: 'article', web, meta }), x);
+  assert.equal(get(f({ byline: true }), 'byline').status, 'ok'); assert.equal(get(f({}), 'byline').status, 'warn');
+  assert.equal(get(f({}, { robots: 'max-image-preview:large' }, { ogSize: { w: 1200, h: 675 } }), 'discover').status, 'ok');
+  assert.equal(get(f({}, { robots: 'max-image-preview:large' }, { ogSize: { w: 600, h: 400 } }), 'discover').status, 'warn');
+});
+test('fenêtre qui recouvre la page : le bandeau de cookies fait exception', () => { const f = veil => get(evaluate(page({ web: { veil } })), 'veil')?.status; assert.deepEqual([f({ share: 80 }), f({ share: 80, cookie: true }), f(null)], ['warn', undefined, undefined]); });
+test('balisage périmé, avis sur soi-même, cartes de révision', () => {
+  const a = d => auditSchema([{ data: { '@context': 'https://schema.org', ...d } }]).items, now = Date.parse('2026-12-23');
+  assert.equal(expired(a({ '@type': 'JobPosting', validThrough: '2026-01-01' }), now).length, 1); assert.equal(expired(a({ '@type': 'Event', name: 'Fête', startDate: '2027-01-01' }), now).length, 0);
+  assert.equal(expired(a({ '@type': 'Product', offers: { price: 1, priceValidUntil: '2025-12-31' } }), now).length, 1);
+  assert.equal(get(evaluate(page({ jsonld: [{ data: { '@context': 'https://schema.org', '@type': 'Restaurant', name: 'x', address: 'y', aggregateRating: { ratingValue: 5, ratingCount: 3 } } }] })), 'ld-self').status, 'info');
+  assert.ok(a({ '@type': 'Quiz' })[0].retired); assert.equal(a({ '@type': 'Quiz', hasPart: { eduQuestionType: 'Flashcard' } })[0].retired, null);
+});
+test('sources : adresses https et date de relecture valide', () => { for (const [l, u] of [...Object.values(SOURCES), ...MANUAL.map(m => [m[3], m[2]])]) assert.ok(l && /^https:\/\//.test(u), l); assert.ok(!isNaN(Date.parse(CHECKED_ON))); });
 test('aucun tiret long ni emoji dans les textes affichés', async () => { const fs = await import('node:fs'); const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]); for (const f of walk(decodeURIComponent(new URL('../src', import.meta.url).pathname))) { const s = fs.readFileSync(f, 'utf8').replace(/\\u\w{4}/g, ''); assert.ok(!/\u2014|\p{Extended_Pictographic}/u.test(s.replace(/[↔©®™]/g, '')), f); } });
 void scoreOf;

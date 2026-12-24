@@ -154,6 +154,7 @@
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const px = parseFloat(s.fontSize), large = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700), need = large ? 3 : 4.5;
     contrast.tested++;
+    if (ratio < 1.12 && words(el.textContent).length >= 6) { contrast.invisible = (contrast.invisible || 0) + 1; mark('invisible', el); }
     if (ratio < need - 0.005) {
       mark('contrast', el);
       const key = hex(fg) + hex(bg) + need;
@@ -172,6 +173,53 @@
   small.forEach(e => mark('targets', e));
   const vp = meta('viewport');
   const a11y = { contrast, fields: fields.length, unlabeled: unlabeled.length, nameless: nameless.length, small: small.length, targets: targets.length, main: !!document.querySelector('main,[role="main"]'), zoomBlocked: /user-scalable\s*=\s*(?:no|0)|maximum-scale\s*=\s*1(?:\.0*)?(?:\D|$)/i.test(vp), overflow: document.documentElement.scrollWidth > VW + 4, iframesNoTitle: $$('iframe').filter(f => seen(f) && !f.title && f.getBoundingClientRect().width > 10).length };
+
+  // Champs sur la personne : l'attribut autocomplete permet le remplissage automatique (WCAG 1.3.5)
+  const PERSON = /(?:^|[^a-z])(?:e-?mail|courriel|phone|t[ée]l(?:[ée]phone)?|first-?_?name|last-?_?name|pr[ée]nom|address|adresse|postal|zip|npa)(?:$|[^a-z])/i;
+  const noAuto = fields.filter(f => f.tagName === 'INPUT' && /^(?:text|email|tel|)$/.test(f.getAttribute('type') || '') && !f.autocomplete && (/^(?:email|tel)$/.test(f.type) || PERSON.test(`${f.name} ${f.id}`)) && !f.closest('[role=search]'));
+  noAuto.forEach(f => mark('autofill', f));
+  const FOCUS = 'a[href],button:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]';
+  const ghost = [...new Set($$('[aria-hidden="true"]').flatMap(z => [...(z.matches(FOCUS) ? [z] : []), ...$$(FOCUS, z)]))].filter(e => seen(e) && e.tabIndex >= 0 && !e.closest('[inert]'));
+  ghost.forEach(e => mark('ghost', e));
+  const frames = $$('iframe').filter(f => seen(f) && !f.title && !f.getAttribute('aria-label') && f.getBoundingClientRect().width > 10 && !f.closest('[aria-hidden="true"]'));
+  frames.forEach(f => mark('frames', f));
+  // Zones cliquables qui ne sont ni un lien ni un bouton : un clavier, un lecteur d'écran ou un agent les ignore
+  const REAL = 'a,button,input,select,textarea,label,summary,option,video,audio,iframe,[role],[tabindex],[contenteditable]';
+  const fake = $$('div,span,li,img,svg,td').slice(0, 6000).filter(e => {
+    if (getComputedStyle(e).cursor !== 'pointer' || e.closest(REAL.replace('[role]', '[role="button"],[role="link"],[role="tab"],[role="option"],[role="menuitem"]')) || e.querySelector(REAL)) return false;
+    if (e.parentElement && getComputedStyle(e.parentElement).cursor === 'pointer') return false;
+    const r = e.getBoundingClientRect(); return r.width >= 8 && r.height >= 8 && seen(e);
+  });
+  fake.forEach(e => mark('fake', e));
+  // Fenêtre qui recouvre la page : quinze points de l'écran, combien tombent sur un même calque fixe ?
+  const layers = new Map(), heart = document.querySelector('main,[role="main"],h1');
+  for (const x of [0.2, 0.5, 0.8]) for (const y of [0.15, 0.32, 0.5, 0.68, 0.85]) {
+    for (let e = document.elementFromPoint(VW * x, VH * y); e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (e.tagName !== 'DIALOG' && getComputedStyle(e).position !== 'fixed') continue;
+      if (!(heart && e.contains(heart))) layers.set(e, (layers.get(e) || 0) + 1);
+      break;
+    }
+  }
+  const [layer, hits] = [...layers].sort((a, b) => b[1] - a[1])[0] || [null, 0];
+  const layerText = layer ? (layer.innerText || '').slice(0, 600) : '';
+  const veil = hits >= 8 ? { share: Math.round(hits / 15 * 100), cookie: /cookie|consent|cmp|didomi|onetrust|axeptio|usercentrics|gdpr|rgpd/i.test(`${layer.id} ${layer.className} ${layerText}`), age: /\b(?:16|18|21)\s?(?:ans|years|jahre)\b/i.test(layerText) } : null;
+  if (veil) mark('veil', layer);
+  const vids = $$('video').filter(seen);
+  const byline = !!document.querySelector('[rel~="author"],[itemprop="author"],[class*="byline" i],[class*="author" i],[class*="auteur" i],[data-testid*="author" i]') || /(?:^|\s)(?:[Pp]ar|[Bb]y|[Vv]on|[Dd]i|[Pp]or|[Tt]exte)\s*:?\s+\p{Lu}[\p{L}'’-]+\s+\p{Lu}/u.test(mainText.slice(0, 1800));
+  const bgImages = $$('main *,article *,section,section *').slice(0, 4000).filter(e => {
+    const s = getComputedStyle(e).backgroundImage; if (!s.includes('url(') || /url\(["']?data:|\.svg/.test(s) || e.getAttribute('aria-label')) return false;
+    const r = e.getBoundingClientRect(); return r.width > 300 && r.height > 180 && seen(e);
+  }).length;
+  const web = {
+    icons: $$('link[rel~="icon" i],link[rel="apple-touch-icon" i],link[rel="apple-touch-icon-precomposed" i]').map(l => ({ url: abs(l.getAttribute('href') || '').slice(0, 300), type: l.type || '', sizes: l.getAttribute('sizes') || '' })).filter(i => i.url),
+    noAuto: noAuto.length, ghost: ghost.length, frames: frames.length, tabindex: $$('[tabindex]').filter(e => e.tabIndex > 0 && seen(e)).length, fake: fake.length, veil, byline, bgImages,
+    noCaptions: vids.filter(v => !v.muted && !v.querySelector('track[kind="captions"],track[kind="subtitles"],track:not([kind])')).length,
+    moving: vids.filter(v => v.autoplay && !v.controls && (v.duration > 5 || v.loop)).length,
+    tools: $$('form[toolname][tooldescription]').map(f => f.getAttribute('toolname')).slice(0, 10),
+    privacy: rawLinks.some(a => /confidentialit|protection des donn|données personnelles|privacy|datenschutz|privacidad|riservatezza/i.test(`${a.textContent} ${a.getAttribute('href')}`)),
+    hashRoute: /^#!?\//.test(location.hash),
+    big: performance.getEntriesByType('resource').filter(r => /^(?:script|link|css)$/.test(r.initiatorType) && r.decodedBodySize > 2097152).map(r => ({ url: r.name.slice(0, 300), size: r.decodedBodySize })).slice(0, 5)
+  };
 
   // ---- Vitesse mesurée dans cet onglet ----
   const observe = type => new Promise(res => { const out = []; try { const o = new PerformanceObserver(l => out.push(...l.getEntries())); o.observe({ type, buffered: true }); setTimeout(() => { o.disconnect(); res(out); }, 120); } catch { res(out); } });
@@ -244,7 +292,7 @@
       hreflang: $$('link[rel="alternate"][hreflang]').map(l => ({ lang: l.getAttribute('hreflang'), url: abs(l.getAttribute('href') || '') })).slice(0, 200), nosnippet: $$('[data-nosnippet]').length
     },
     type, blocks: blocks.slice(0, 3000).map(b => ({ ...b, text: b.text.slice(0, 1500) })), words: words(mainText).length, allWords: words(bodyText).length, intro: intro.slice(0, 500), headings, images, imageCount: document.images.length,
-    links, linkCount: crawlable, placeholders, clickSpans, jsonld, micro, dates, contact: { phones, emails, phoneText, address: q('address,[itemprop="address"]') || /"streetAddress"/.test(ld) }, prices, social, evidence, a11y, perf, tech: TECH, fonts: rank(fonts, 8), colors: rank(colors, 12), forms, actions, videos,
+    links, linkCount: crawlable, placeholders, clickSpans, jsonld, micro, dates, contact: { phones, emails, phoneText, address: q('address,[itemprop="address"]') || /"streetAddress"/.test(ld) }, prices, social, evidence, a11y, web, perf, tech: TECH, fonts: rank(fonts, 8), colors: rank(colors, 12), forms, actions, videos,
     mixed: location.protocol === 'https:' ? $$('img[src^="http:"],script[src^="http:"],iframe[src^="http:"],link[rel="stylesheet"][href^="http:"],video[src^="http:"],source[src^="http:"]').map(e => e.src || e.href).slice(0, 20) : [],
     iframes: $$('iframe').length, noscript: $$('noscript').length, counts: Object.fromEntries(Object.entries(els).map(([k, v]) => [k, v.length]))
   };

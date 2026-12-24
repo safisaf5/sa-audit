@@ -8,8 +8,9 @@ const has = (o, path) => {
 };
 const RULES = {
   Article: { label: 'Article', doc: 'article', req: [], rec: ['headline', 'image', 'datePublished', 'dateModified', 'author.name', 'author.url'] },
+  WebSite: { label: 'Nom du site', doc: 'https://developers.google.com/search/docs/appearance/site-names', req: ['name', 'url'], rec: ['alternateName'] },
   BreadcrumbList: { label: 'Fil d’Ariane', doc: 'breadcrumb', req: ['itemListElement', 'itemListElement.position'], rec: [] },
-  Product: { label: 'Produit', doc: 'product-snippet', req: ['name', 'offers|review|aggregateRating'], rec: ['image', 'offers.price|offers.lowPrice', 'offers.priceCurrency', 'offers.availability', 'brand', 'gtin|gtin13|gtin14|gtin8|sku|mpn'] },
+  Product: { label: 'Produit', doc: 'product-snippet', req: ['name', 'offers|review|aggregateRating'], rec: ['image', 'offers.price|offers.lowPrice', 'offers.priceCurrency', 'offers.availability', 'brand', 'gtin|gtin13|gtin14|gtin8|sku|mpn', 'offers.shippingDetails', 'offers.hasMerchantReturnPolicy|hasMerchantReturnPolicy'] },
   Event: { label: 'Événement', doc: 'event', req: ['name', 'startDate', 'location'], rec: ['endDate', 'image', 'description', 'offers', 'eventStatus', 'location.address'] },
   JobPosting: { label: 'Offre d’emploi', doc: 'job-posting', req: ['title', 'description', 'datePosted', 'hiringOrganization', 'jobLocation|applicantLocationRequirements'], rec: ['baseSalary', 'employmentType', 'validThrough'] },
   LocalBusiness: { label: 'Commerce local', doc: 'local-business', req: ['name', 'address'], rec: ['telephone', 'url', 'openingHoursSpecification|openingHours', 'geo', 'priceRange', 'image'] },
@@ -18,7 +19,7 @@ const RULES = {
   QAPage: { label: 'Questions-réponses', doc: 'qapage', req: ['mainEntity', 'mainEntity.name', 'mainEntity.answerCount'], rec: ['mainEntity.acceptedAnswer|mainEntity.suggestedAnswer'] },
   Recipe: { label: 'Recette', doc: 'recipe', req: ['name', 'image'], rec: ['recipeIngredient', 'recipeInstructions', 'totalTime|cookTime', 'recipeYield', 'nutrition', 'aggregateRating'] },
   SoftwareApplication: { label: 'Application', doc: 'software-app', req: ['name', 'offers.price', 'aggregateRating|review'], rec: ['applicationCategory', 'operatingSystem'] },
-  VideoObject: { label: 'Vidéo', doc: 'video', req: ['name', 'thumbnailUrl', 'uploadDate'], rec: ['description', 'contentUrl|embedUrl', 'duration'] },
+  VideoObject: { label: 'Vidéo', doc: 'video', req: ['name', 'thumbnailUrl', 'uploadDate'], rec: ['description', 'contentUrl|embedUrl', 'duration', 'creator|author'] },
   Course: { label: 'Cours', doc: 'course', req: ['name', 'description'], rec: ['provider'] },
   Movie: { label: 'Film', doc: 'movie', req: ['name', 'image'], rec: ['director', 'dateCreated', 'aggregateRating'] },
   VacationRental: { label: 'Location de vacances', doc: 'vacation-rental', req: ['name', 'containsPlace', 'identifier', 'image', 'latitude|geo', 'longitude|geo'], rec: ['address', 'aggregateRating'] },
@@ -35,10 +36,10 @@ const LOCAL = /^(Restaurant|FastFoodRestaurant|CafeOrCoffeeShop|Bakery|BarOrPub|
 // Types que Google n'affiche plus : le balisage reste valide mais ne donne plus rien dans les résultats
 export const RETIRED = {
   FAQPage: 'résultat retiré de Google le 7 mai 2026', HowTo: 'résultat retiré de Google en septembre 2023', ClaimReview: 'retiré en 2025', SpecialAnnouncement: 'retiré en 2025',
-  Quiz: 'retiré en 2025', CourseInstance: null, LearningResource: null
+  Quiz: 'exercices retirés de Google en janvier 2026', Occupation: 'salaires estimés retirés en 2025', OccupationAggregationByEmployer: 'salaires estimés retirés en 2025', CourseInstance: null, LearningResource: null
 };
 const NAMES = {
-  headline: 'titre (headline)', image: 'image', datePublished: 'date de publication', dateModified: 'date de mise à jour', 'author.name': 'nom de l’auteur', 'author.url': 'page de l’auteur', name: 'nom', address: 'adresse', telephone: 'téléphone', url: 'adresse web', geo: 'coordonnées GPS', priceRange: 'gamme de prix', logo: 'logo', sameAs: 'profils officiels (sameAs)', offers: 'offre', 'offers.price': 'prix', 'offers.priceCurrency': 'devise', 'offers.availability': 'disponibilité', brand: 'marque', startDate: 'date de début', endDate: 'date de fin', location: 'lieu', 'location.address': 'adresse du lieu', description: 'description', thumbnailUrl: 'miniature', uploadDate: 'date de mise en ligne', duration: 'durée'
+  headline: 'titre (headline)', image: 'image', datePublished: 'date de publication', dateModified: 'date de mise à jour', 'author.name': 'nom de l’auteur', 'author.url': 'page de l’auteur', name: 'nom', address: 'adresse', telephone: 'téléphone', url: 'adresse web', geo: 'coordonnées GPS', priceRange: 'gamme de prix', logo: 'logo', sameAs: 'profils officiels (sameAs)', offers: 'offre', 'offers.price': 'prix', 'offers.priceCurrency': 'devise', 'offers.availability': 'disponibilité', brand: 'marque', 'offers.shippingDetails': 'livraison', 'offers.hasMerchantReturnPolicy': 'conditions de retour', hasMerchantReturnPolicy: 'conditions de retour (organisation)', alternateName: 'autre nom', creator: 'auteur de la vidéo', author: 'auteur', startDate: 'date de début', endDate: 'date de fin', location: 'lieu', 'location.address': 'adresse du lieu', description: 'description', thumbnailUrl: 'miniature', uploadDate: 'date de mise en ligne', duration: 'durée'
 };
 export const propName = p => p.split('|').map(x => NAMES[x] || x).join(' ou ');
 
@@ -70,14 +71,25 @@ export function auditSchema(nodes) {
     const miss = list => list.filter(p => !p.split('|').some(q => has(full, q)));
     items.push({
       types, block, name: typeof x.name === 'string' ? x.name : typeof x.headline === 'string' ? x.headline : '',
-      kind, label: rule ? rule.label : types.join(', '), supported: !!rule, doc: rule ? DOC + rule.doc : null,
-      retired: types.map(t => RETIRED[t]).find(Boolean) || null,
+      kind, label: rule ? rule.label : types.join(', '), supported: !!rule, doc: rule ? (rule.doc.startsWith('https') ? rule.doc : DOC + rule.doc) : null,
+      retired: types.map(t => t === 'Quiz' && /Flashcard/i.test(JSON.stringify(x)) ? null : RETIRED[t]).find(Boolean) || null, // les cartes de révision restent prises en charge
       missing: rule ? miss(rule.req) : [], advised: rule ? miss(rule.rec) : [], data: x
     });
     const rating = x.aggregateRating;
     if (rating && typeof rating === 'object' && !(has(rating, 'ratingValue') && (has(rating, 'ratingCount') || has(rating, 'reviewCount')))) items[items.length - 1].missing.push('aggregateRating.ratingValue et ratingCount');
   }
   return { items, errors, types: [...new Set(items.flatMap(i => i.types))] };
+}
+
+// Balisage périmé : prix, offre d'emploi ou événement dont la date est passée
+export function expired(items, now) {
+  const past = v => { const t = Date.parse(first(v)); return !isNaN(t) && t < now - 864e5; }, day = v => String(first(v)).slice(0, 10), out = [];
+  for (const i of items) {
+    if (i.kind === 'JobPosting' && past(i.data.validThrough)) out.push(`Offre d’emploi close le ${day(i.data.validThrough)}`);
+    if (i.kind === 'Event' && past(i.data.endDate || i.data.startDate)) out.push(`Événement passé : ${i.name || day(i.data.startDate)}`);
+    if (i.kind === 'Product') { const o = [].concat(i.data.offers || []).find(o => past(o?.priceValidUntil)); if (o) out.push(`Prix valable jusqu’au ${day(o.priceValidUntil)}`); }
+  }
+  return out;
 }
 
 export function findProp(items, prop) {

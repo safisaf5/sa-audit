@@ -186,7 +186,7 @@ export function siteIssues(pages, sitemap) {
 // ---- PageSpeed (API Google, sur demande) ----
 export async function pagespeed(url, apiKey) {
   const run = async strategy => {
-    const q = new URLSearchParams({ url, strategy, locale: 'fr', category: 'performance' }); if (apiKey) q.set('key', apiKey);
+    const q = new URLSearchParams({ url, strategy, locale: 'fr' }); ['performance', 'accessibility', 'best-practices', 'seo'].forEach(c => q.append('category', c)); if (apiKey) q.set('key', apiKey);
     const r = await get('https://www.googleapis.com/pagespeedonline/v5/runPagespeed?' + q, { timeout: 100000, limit: 3e7 });
     let j; try { j = JSON.parse(r.text); } catch { return { error: r.error || 'réponse illisible' }; }
     if (j.error) return { error: j.error.code === 429 ? 'Quota Google atteint. Ajoutez votre clé dans les réglages.' : j.error.message };
@@ -204,7 +204,18 @@ export function parsePsi(j) {
   const items = Object.values(a).filter(x => x.score != null && x.score < 0.9 && !/^(?:first-contentful-paint|largest-contentful-paint|total-blocking-time|cumulative-layout-shift|speed-index|interactive|max-potential-fid)$/.test(x.id) && (/insight$/.test(x.id) || x.metricSavings || x.details?.overallSavingsMs || x.details?.overallSavingsBytes));
   const gain = x => Math.max(0, ...Object.values(x.metricSavings || {}).filter(v => v > 1)) + (x.details?.overallSavingsMs || 0);
   const strip = s => String(s || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/`/g, '');
-  return { version: l.lighthouseVersion, score: l.categories.performance.score == null ? null : Math.round(l.categories.performance.score * 100), lab: { fcp: num('first-contentful-paint'), lcp: num('largest-contentful-paint'), tbt: num('total-blocking-time'), cls: num('cumulative-layout-shift'), si: num('speed-index') }, weight: num('total-byte-weight'), field: field?.lcp || field?.cls != null ? field : null, tips: items.sort((x, y) => gain(y) - gain(x)).slice(0, 10).map(x => ({ id: x.id, title: strip(x.title), value: strip(x.displayValue), text: strip(x.description), items: (x.details?.items || []).flatMap(i => i.items || [i]).map(i => i.url || i.entity || i.node?.nodeLabel || '').filter(v => typeof v === 'string' && v).slice(0, 4) })) };
+  const mark = k => l.categories[k]?.score == null ? null : Math.round(l.categories[k].score * 100);
+  return { cats: { accessibility: mark('accessibility'), practices: mark('best-practices'), seo: mark('seo') }, version: l.lighthouseVersion, score: l.categories.performance.score == null ? null : Math.round(l.categories.performance.score * 100), lab: { fcp: num('first-contentful-paint'), lcp: num('largest-contentful-paint'), tbt: num('total-blocking-time'), cls: num('cumulative-layout-shift'), si: num('speed-index') }, weight: num('total-byte-weight'), field: field?.lcp || field?.cls != null ? field : null, tips: items.sort((x, y) => gain(y) - gain(x)).slice(0, 10).map(x => ({ id: x.id, title: strip(x.title), value: strip(x.displayValue), text: strip(x.description), items: (x.details?.items || []).flatMap(i => i.items || [i]).map(i => i.url || i.entity || i.node?.nodeLabel || '').filter(v => typeof v === 'string' && v).slice(0, 4) })) };
+}
+
+// ---- Nouveautés de Google Search depuis la dernière relecture des critères (sur demande) ----
+export function parseUpdates(xml, since) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml'), text = (e, k) => e.getElementsByTagName(k)[0]?.textContent.trim() || '';
+  return [...doc.getElementsByTagName('item')].map(e => ({ title: text(e, 'title').replace(/\s+/g, ' '), url: text(e, 'link'), at: Date.parse(text(e, 'pubDate')) })).filter(e => e.title && e.at > since && /^https:\/\/developers\.google\.com\//.test(e.url));
+}
+export async function updates(since) {
+  const r = await get('https://developers.google.com/search/updates/search_docs_updates.rss', { timeout: 12000 });
+  return r.ok ? { items: parseUpdates(r.text, since) } : { error: `Google ne répond pas (${r.status || r.error}).` };
 }
 
 // ---- Nom de domaine (RDAP, sur demande) ----

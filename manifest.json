@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SA Audit",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Audit SEO et visibilité dans les IA : ce qui bloque, pourquoi, comment corriger. Page, site entier, vitesse, rapport PDF.",
   "author": "Safwan Abdirahman",
   "homepage_url": "https://safwan.ch",

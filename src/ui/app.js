@@ -3,6 +3,7 @@ import * as net from '../core/net.js';
 import * as ai from '../core/ai.js';
 import { buildSchema } from '../core/schema.js';
 import * as ex from '../core/export.js';
+import { CHECKED_ON } from '../core/criteria.js';
 import { buildPdf } from '../core/pdf.js';
 import * as V from './views.js';
 import * as store from './store.js';
@@ -72,6 +73,7 @@ async function analyse() {
   await Promise.all([
     step(net.get(d.meta.url), v => { st.http = v; st.raw = net.compareRaw(d, v); }),
     step(robotsP, v => { st.robots = v; }),
+    step(imageSize(d.meta.og.image), v => { st.ogSize = v; }),
     step(robotsP.then(rb => cached ? cached.sitemap : net.loadSitemap(d.meta.origin, rb)), v => { st.sitemap = v; }),
     step(cached ? Promise.resolve(cached.llms) : net.get(d.meta.origin + '/llms.txt', { timeout: 6000 }).then(r => r.ok && !/^\s*</.test(r.text) && r.text.trim().length > 10), v => { st.llms = v; })
   ]);
@@ -81,6 +83,8 @@ async function analyse() {
   await note(); badge(); render();
   if (st.settings.psiAuto && !st.psi && !/^(?:localhost|127\.|10\.|192\.168\.|\[)|\.(?:local|test)$/.test(d.meta.host)) speed();
 }
+// Taille réelle de l'image de partage. Rien n'est envoyé ailleurs que sur le site qui l'héberge.
+const imageSize = url => !url ? Promise.resolve(null) : new Promise(done => { const i = new Image(), end = v => { clearTimeout(t); done(v); }, t = setTimeout(() => end(null), 8000); i.referrerPolicy = 'no-referrer'; i.onload = () => end({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => end(null); i.src = url; });
 async function note() {
   const { d, r } = st, me = token;
   const prev = await store.remember({ url: d.meta.url, title: d.meta.title, at: d.at, seo: r.seo, ia: r.ia, perf: st.psi?.mobile?.score, bad: r.checks.filter(c => ['fail', 'warn'].includes(c.status)).map(c => c.id) });
@@ -123,7 +127,7 @@ async function crawl() {
 }
 async function testUa() {
   const s = st, me = token; s.uaBusy = true; render();
-  const UA = [['Chrome', navigator.userAgent], ['OAI-SearchBot', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; OAI-SearchBot/1.3; +https://openai.com/searchbot)'], ['Claude-SearchBot', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)'], ['PerplexityBot', 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)']];
+  const UA = [['Chrome', navigator.userAgent], ['OAI-SearchBot', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot)'], ['Claude-SearchBot', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)'], ['PerplexityBot', 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)']];
   const out = [];
   try { for (const [id, ua] of UA) { const r = await ai.fetchAs(s.d.meta.url, ua, net.get); out.push({ id, status: r.status, ok: r.ok, words: r.ok ? net.readHtml(r.text, r.finalUrl).words : 0 }); } } catch (e) { toast('Test impossible : ' + e.message); }
   s.uaBusy = false; s.uaTest = out; if (me === token) render();
@@ -153,6 +157,7 @@ const ACT = {
   clear: () => { show(null); $('#clear').hidden = true; },
   'copy-code': b => copy(b.previousElementSibling.textContent), copy: b => copy(b.dataset.text, b.dataset.text + ' copié'),
   'copy-meta': () => copy(`<title>${esc(st.draft.title)}</title>\n<meta name="description" content="${esc(st.draft.description)}">`, 'Balises copiées'),
+  news: async () => { const s = st; s.news = { busy: true }; render(); s.news = await net.updates(Date.parse(CHECKED_ON)); if (s === st) render(); },
   rdap: async () => { const s = st; s.rdap = { error: 'Consultation en cours…' }; render(); s.rdap = await net.rdap(new URL(s.d.meta.url).hostname); render(); },
   'gen-copy': () => { const v = $('#gen-code').value; copy(`<script type="application/ld+json">\n${v}\n</script>`, /À COMPLÉTER/.test(v) ? 'Copié. Il reste des champs à compléter.' : 'Balisage copié'); },
   prompt: () => copy(ex.prompt(st.d, st.r, st), 'Constat copié'), 'ai-plan': () => write('plan'), 'ai-meta': () => write('meta'), 'ai-stop': () => st.aiStop?.abort(),
